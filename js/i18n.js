@@ -38,7 +38,7 @@ const I18N_UI = {
 
     'horario.kicker': 'Rotación semanal',
     'horario.h2': 'Horario semanal de talleres',
-    'horario.p': 'Cada semana del ciclo dedica los dos períodos de la tarde de cada día a un solo bloque de salones (el primer período ya no se usa para talleres); los períodos sin salón asignado esa semana quedan como preparación de recursos.',
+    'horario.p': 'Cada semana del ciclo dedica los dos períodos de la tarde de cada día a un solo bloque de salones; los períodos sin salón asignado esa semana quedan como preparación de recursos.',
     'horario.th.hora': 'Hora',
     'horario.tab-a': 'Semana A',
     'horario.tab-b': 'Semana B',
@@ -119,7 +119,7 @@ const I18N_UI = {
 
     'horario.kicker': 'Weekly rotation',
     'horario.h2': 'Weekly workshop schedule',
-    'horario.p': 'Each week of the cycle dedicates the two afternoon periods of each day to a single block of classrooms (the first period is no longer used for workshops); periods with no classroom assigned that week are used for resource preparation.',
+    'horario.p': 'Each week of the cycle dedicates the two afternoon periods of each day to a single block of classrooms; periods with no classroom assigned that week are used for resource preparation.',
     'horario.th.hora': 'Time',
     'horario.tab-a': 'Week A',
     'horario.tab-b': 'Week B',
