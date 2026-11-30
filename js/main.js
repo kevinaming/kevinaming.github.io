@@ -913,6 +913,7 @@ function sessionItemsHTML(targetSessions, lang, prefix){
     btn.setAttribute('aria-label', label);
     btn.setAttribute('title', label);
     document.querySelectorAll('[data-auth-only]').forEach(el => { el.hidden = !loggedIn; });
+    document.documentElement.classList.toggle('is-auth', loggedIn);
     document.getElementById('auth-title').textContent = t.title;
     document.getElementById('auth-text').textContent = t.text;
     document.getElementById('auth-submit').textContent = t.submit;
@@ -936,6 +937,7 @@ function sessionItemsHTML(targetSessions, lang, prefix){
     try { localStorage.removeItem(KEY_STORAGE); } catch(e) {}
     loggedIn = false;
     renderUI();
+    window.dispatchEvent(new Event('auth-logout'));
   }
 
   btn.addEventListener('click', () => { loggedIn ? logout() : openDialog(); });
@@ -992,6 +994,149 @@ function sessionItemsHTML(targetSessions, lang, prefix){
   renderUI();
   window.I18N_RERENDER_HOOKS.push(renderUI);
   restore();
+})();
+
+/* ---------- 00h · Lista de estudiantes (ventana emergente, solo con sesión iniciada) ----------
+   Los datos de los estudiantes (nombre, SIE, correo) NO viven en el sitio: el repositorio es
+   público. Se cargan desde un archivo .json que está solo en la computadora del maestro
+   (botón "Importar lista"), se guardan en este navegador y se borran al cerrar sesión.
+   Formato: { "<id de grupo>": { "salonHogar": "214", "estudiantes": [ { "nombre": "...", "sie": "...", "grado": "...", "correo": "..." } ] } }
+   Se muestra al tocar "N estudiantes" en la ficha de un grupo. */
+(function(){
+  const STORE = 'students-data-v1';
+  const TXT = {
+    es: { title: 'Estudiantes', n: 'estudiantes', name: 'Nombre', sie: 'SIE', grade: 'Grado', mail: 'Correo', room: 'Salón hogar',
+          copy: 'Copiar lista', copied: 'Copiado ✓', imp: 'Importar lista (.json)', close: 'Cerrar', copySie: 'Copiar SIE',
+          none: 'No hay lista de estudiantes cargada para este grupo. Importa el archivo .json de estudiantes desde este dispositivo.',
+          bad: 'El archivo no tiene el formato esperado.', ok: 'Lista importada ✓',
+          priv: 'Estos datos solo se guardan en este dispositivo y se borran al cerrar sesión.', open: 'Ver estudiantes' },
+    en: { title: 'Students', n: 'students', name: 'Name', sie: 'SIE', grade: 'Grade', mail: 'Email', room: 'Home room',
+          copy: 'Copy list', copied: 'Copied ✓', imp: 'Import list (.json)', close: 'Close', copySie: 'Copy SIE',
+          none: 'No student list is loaded for this group. Import the students .json file from this device.',
+          bad: 'The file does not have the expected format.', ok: 'List imported ✓',
+          priv: 'This data is only stored on this device and is deleted when you log out.', open: 'View students' },
+  };
+  const T = () => TXT[typeof i18nGetLang === 'function' && i18nGetLang() === 'en' ? 'en' : 'es'];
+  const load = () => { try { return JSON.parse(localStorage.getItem(STORE) || 'null'); } catch(e) { return null; } };
+  const save = d => { try { localStorage.setItem(STORE, JSON.stringify(d)); return true; } catch(e) { return false; } };
+  const wipe = () => { try { localStorage.removeItem(STORE); } catch(e) {} };
+  window.addEventListener('auth-logout', wipe);
+
+  const isStudentsItem = el => /estudiante|student/i.test(el.textContent);
+  function mark(){
+    document.querySelectorAll('.tab-panel[id^="tab-s-"] .panel-meta').forEach(meta => {
+      const it = meta.querySelectorAll('.pm-item')[2];
+      if(it && isStudentsItem(it) && !it.classList.contains('pm-students')){
+        it.classList.add('pm-students'); it.setAttribute('role', 'button'); it.tabIndex = 0;
+      }
+    });
+  }
+  function el(tag, cls, text){ const e = document.createElement(tag); if(cls) e.className = cls; if(text != null) e.textContent = text; return e; }
+
+  let overlay = null, currentTab = null, lastFocus = null;
+  function close(){
+    if(!overlay) return;
+    overlay.remove(); overlay = null;
+    document.removeEventListener('keydown', onKey);
+    if(lastFocus && lastFocus.focus) lastFocus.focus();
+  }
+  function onKey(e){ if(e.key === 'Escape') close(); }
+
+  function open(panel){
+    currentTab = panel.id.slice(6);
+    lastFocus = document.activeElement;
+    render(panel);
+    document.addEventListener('keydown', onKey);
+  }
+
+  function render(panel){
+    const t = T();
+    if(overlay) overlay.remove();
+    overlay = el('div', 'stu-overlay');
+    const card = el('div', 'stu-card'); card.setAttribute('role', 'dialog'); card.setAttribute('aria-modal', 'true');
+    overlay.appendChild(card);
+    overlay.addEventListener('click', e => { if(e.target === overlay) close(); });
+
+    const head = panel.querySelector('h2, h3');
+    const items = [...panel.querySelectorAll('.panel-meta .pm-item')].map(i => i.textContent.trim());
+    const data = load();
+    const grp = data && data[currentTab];
+    const list = grp && Array.isArray(grp.estudiantes) ? grp.estudiantes : null;
+
+    card.appendChild(el('h2', 'stu-title', (head ? head.textContent.trim() : currentTab)));
+    card.appendChild(el('p', 'stu-sub', t.title + (list ? ' · ' + list.length + ' ' + t.n : '')));
+    const meta = el('p', 'stu-meta');
+    [items[0], items[1], items[3]].filter(Boolean).forEach(x => meta.appendChild(el('span', 'stu-chip', x)));
+    card.appendChild(meta);
+
+    const msg = el('p', 'stu-msg'); msg.setAttribute('role', 'status');
+    if(list && list.length){
+      const wrap = el('div', 'stu-scroll'); const tb = el('table', 'stu-table');
+      const hr = el('tr'); ['#', t.name, t.sie, t.grade, t.mail].forEach(h => hr.appendChild(el('th', null, h)));
+      const th = el('thead'); th.appendChild(hr); tb.appendChild(th);
+      const body = el('tbody');
+      list.forEach((s, i) => {
+        const r = el('tr');
+        r.appendChild(el('td', 'stu-num', String(i + 1)));
+        r.appendChild(el('td', 'stu-name', s.nombre || ''));
+        const sie = el('td', 'stu-sie');
+        const b = el('button', 'stu-sie-btn', s.sie || ''); b.type = 'button'; b.title = t.copySie;
+        b.addEventListener('click', () => { if(navigator.clipboard) navigator.clipboard.writeText(s.sie || '').then(() => { msg.textContent = t.copied; }); });
+        sie.appendChild(b); r.appendChild(sie);
+        r.appendChild(el('td', null, s.grado || ''));
+        const mc = el('td', 'stu-mail');
+        if(s.correo){ const a = el('a', null, s.correo); a.href = 'mailto:' + s.correo; mc.appendChild(a); }
+        r.appendChild(mc);
+        body.appendChild(r);
+      });
+      tb.appendChild(body); wrap.appendChild(tb); card.appendChild(wrap);
+    } else {
+      card.appendChild(el('p', 'stu-empty', t.none));
+    }
+    card.appendChild(msg);
+
+    const bar = el('div', 'stu-actions');
+    if(list && list.length){
+      const cp = el('button', 'stu-btn', t.copy); cp.type = 'button';
+      cp.addEventListener('click', () => {
+        const txt = list.map((s, i) => [i + 1, s.nombre, s.sie, s.grado || '', s.correo || ''].join('\t')).join('\n');
+        if(navigator.clipboard) navigator.clipboard.writeText(txt).then(() => { msg.textContent = t.copied; });
+      });
+      bar.appendChild(cp);
+    }
+    const file = el('input'); file.type = 'file'; file.accept = '.json,application/json'; file.hidden = true;
+    file.addEventListener('change', () => {
+      const f = file.files && file.files[0]; if(!f) return;
+      const rd = new FileReader();
+      rd.onload = () => {
+        try {
+          const d = JSON.parse(rd.result);
+          const ok = d && typeof d === 'object' && Object.values(d).every(g => g && Array.isArray(g.estudiantes));
+          if(!ok || !save(d)) throw new Error('fmt');
+          render(panel); const m = overlay.querySelector('.stu-msg'); if(m) m.textContent = T().ok;
+        } catch(err){ msg.textContent = t.bad; }
+      };
+      rd.readAsText(f);
+    });
+    const im = el('button', 'stu-btn stu-btn-alt', t.imp); im.type = 'button'; im.addEventListener('click', () => file.click());
+    const cl = el('button', 'stu-btn stu-btn-alt', t.close); cl.type = 'button'; cl.addEventListener('click', close);
+    bar.append(im, cl, file);
+    card.appendChild(bar);
+    card.appendChild(el('p', 'stu-priv', t.priv));
+    document.body.appendChild(overlay);
+    cl.focus();
+  }
+
+  function activate(target){
+    if(!document.documentElement.classList.contains('is-auth')) return;
+    const it = target.closest('.pm-students'); if(!it) return;
+    const panel = it.closest('.tab-panel'); if(panel) open(panel);
+  }
+  document.addEventListener('click', e => activate(e.target));
+  document.addEventListener('keydown', e => { if((e.key === 'Enter' || e.key === ' ') && e.target.classList && e.target.classList.contains('pm-students')){ e.preventDefault(); activate(e.target); } });
+  window.addEventListener('auth-logout', close);
+  mark();
+  window.I18N_RERENDER_HOOKS.push(() => { mark(); });
 })();
 
 /* ---------- 00b · Idioma ES / EN ---------- */

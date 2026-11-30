@@ -939,3 +939,36 @@ table.grp-table .grp-idx{font-family:'IBM Plex Mono',monospace; font-size:.76rem
 }
 .auth-cancel:hover{color:var(--teal-deep);}
 .auth-error{color:var(--mango-deep); font-size:.84rem; margin-top:10px; min-height:1.2em;}
+
+/* Lista de estudiantes (ventana emergente con sesión iniciada) */
+.is-auth .panel-meta .pm-students{cursor:pointer; text-decoration:underline dotted; text-underline-offset:3px;}
+.is-auth .panel-meta .pm-students:hover, .is-auth .panel-meta .pm-students:focus-visible{text-decoration-style:solid; outline:none;}
+.stu-overlay{
+  position:fixed; inset:0; z-index:1300; display:flex; align-items:center; justify-content:center; padding:20px;
+  background:rgba(15,20,24,.55); -webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px);
+}
+.stu-card{
+  width:100%; max-width:640px; max-height:calc(100vh - 40px); display:flex; flex-direction:column;
+  background:var(--card); border:1px solid var(--line); border-radius:calc(var(--radius) + 4px);
+  box-shadow:0 24px 60px rgba(0,0,0,.35); padding:24px 22px 18px; overflow:hidden;
+}
+.stu-title{font-family:'Fraunces',serif; font-size:1.3rem; color:var(--teal-deep); margin:0 0 2px;}
+.stu-sub{margin:0 0 10px; color:var(--ink-soft); font-size:.88rem;}
+.stu-meta{display:flex; flex-wrap:wrap; gap:6px; margin:0 0 12px;}
+.stu-chip{font-size:.76rem; padding:3px 9px; border-radius:999px; background:var(--paper-alt); color:var(--ink-soft);}
+.stu-scroll{overflow:auto; border:1px solid var(--line); border-radius:10px; min-height:0;}
+.stu-table{width:100%; border-collapse:collapse; font-size:.86rem;}
+.stu-table th{position:sticky; top:0; background:var(--paper-alt); text-align:left; padding:8px 10px; font-family:'IBM Plex Mono',monospace; font-size:.72rem; text-transform:uppercase; letter-spacing:.04em; color:var(--ink-soft);}
+.stu-table td{padding:7px 10px; border-top:1px solid var(--line); vertical-align:top;}
+.stu-num{color:var(--ink-soft); width:1%;}
+.stu-sie-btn{font-family:'IBM Plex Mono',monospace; font-size:.82rem; background:none; border:none; padding:0; color:var(--teal-deep); cursor:pointer; text-decoration:underline dotted;}
+.stu-mail a{color:var(--teal-deep); word-break:break-all;}
+.stu-empty{color:var(--ink-soft); font-size:.92rem; margin:6px 0 4px;}
+.stu-msg{min-height:1.2em; margin:8px 0 0; font-size:.82rem; color:var(--teal-deep);}
+.stu-actions{display:flex; flex-wrap:wrap; gap:8px; margin-top:6px;}
+.stu-btn{padding:8px 16px; border:none; border-radius:999px; cursor:pointer; background:var(--teal-btn); color:#fff; font-weight:600; font-size:.86rem;}
+.stu-btn:hover{background:var(--teal-btn-hover);}
+.stu-btn-alt{background:none; color:var(--teal-deep); border:1.5px solid var(--line);}
+.stu-btn-alt:hover{background:none; border-color:var(--teal);}
+.stu-priv{margin:10px 0 0; font-size:.74rem; color:var(--ink-soft);}
+@media (max-width:560px){ .stu-table th:nth-child(4), .stu-table td:nth-child(4){display:none;} }
