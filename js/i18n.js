@@ -80,7 +80,7 @@ const I18N_UI = {
 
     'almanaque.kicker': 'Vista de almanaque',
     'almanaque.h2': 'Almanaque del año escolar',
-    'almanaque.p': 'Cada ficha muestra el salón y el número de taller —por ejemplo, <span class="mono">3-1·07</span> = salón 3-1, taller #7. Despliega el detalle debajo de cada mes para ver el tema completo de cada sesión.',
+    'almanaque.p': 'Cada ficha muestra el salón que tiene taller ese día. Pasa el cursor sobre una ficha, o despliega el detalle debajo de cada mes, para ver el tema completo de cada sesión.',
 
     'footer.p1': 'Calendario preparado por Kevin García, Maestro Recurso en el Uso de la Computadora, para la Escuela Arianys Nicole Rosa Luquis.',
     'footer.sig': 'Educación Bilingüe · Dos idiomas, infinitas posibilidades',
@@ -161,7 +161,7 @@ const I18N_UI = {
 
     'almanaque.kicker': 'Calendar view',
     'almanaque.h2': 'School year calendar',
-    'almanaque.p': 'Each tile shows the classroom and the workshop number —for example, <span class="mono">3-1·07</span> = classroom 3-1, workshop #7. Expand the detail below each month to see the full topic of each workshop.',
+    'almanaque.p': 'Each tile shows the classroom that has a workshop that day. Hover over a tile, or expand the detail below each month, to see the full topic of each workshop.',
 
     'footer.p1': 'Calendar prepared by Kevin García, Resource Teacher for Computer Use, for Arianys Nicole Rosa Luquis School.',
     'footer.sig': 'Bilingual Education · Two languages, endless possibilities',
