@@ -21,7 +21,8 @@ const I18N_UI = {
     'hero.h1': 'Calendario de Talleres de Alfabetización Digital',
     'hero.subtitle': 'Simple. Organizado. Para todos.',
     'hero.escuela': 'Escuela',
-    'hero.directora': 'Directora',
+    'hero.directora': 'Directora temporera',
+    'hero.directora-cargo': 'Superintendente Auxiliar de Gerencia Escolar, ORE de Arecibo',
     'hero.recurso': 'Maestro Recurso — Uso de la Computadora',
     'hero.vigencia': 'Vigencia',
 
@@ -102,7 +103,8 @@ const I18N_UI = {
     'hero.h1': 'Digital Literacy Workshop Calendar',
     'hero.subtitle': 'Simple. Organized. For everyone.',
     'hero.escuela': 'School',
-    'hero.directora': 'Principal',
+    'hero.directora': 'Acting Principal',
+    'hero.directora-cargo': 'Assistant Superintendent of School Management, Arecibo Regional Education Office (ORE)',
     'hero.recurso': 'Resource Teacher — Computer Use',
     'hero.vigencia': 'Runs',
 

@@ -194,6 +194,7 @@ a{color:var(--teal);}
 }
 .hero-meta .item .label{font-family:'IBM Plex Mono',monospace; font-size:.72rem; text-transform:uppercase; letter-spacing:.06em; color:var(--ink-soft);}
 .hero-meta .item .value{font-weight:600; margin-top:4px; color:var(--teal-deep);}
+.hero-meta .item .note{font-size:.76rem; margin-top:3px; color:var(--ink-soft); line-height:1.35;}
 .today-banner-row{margin-top:18px; display:flex; align-items:flex-start; gap:10px;}
 .today-banner{
   max-width:640px; flex:1; min-width:0; background:var(--card); border:1px solid var(--line);
