@@ -998,3 +998,6 @@ table.grp-table .grp-idx{font-family:'IBM Plex Mono',monospace; font-size:.76rem
 .crs-bar span{display:block; height:100%; background:var(--teal); border-radius:999px;}
 .crs-card .stu-actions{padding:14px 22px 20px; margin:0;}
 @media (max-width:480px){ .crs-meta{grid-template-columns:1fr;} }
+
+/* Semana del ciclo en curso (horario semanal) */
+.tabs-group[data-group="horario"] .grade-tab.is-current::after{content:''; display:inline-block; width:7px; height:7px; margin-left:7px; border-radius:50%; background:var(--mango); vertical-align:middle;}

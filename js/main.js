@@ -1301,44 +1301,40 @@ document.querySelectorAll('.tabs-group').forEach(group=>{
   if(panels.length){ panels[0].classList.add('active'); }
 });
 
-/* ---------- 01b · Preseleccionar en Horario la semana vigente (A/B/C) ---------- */
+/* ---------- 01b · Horario semanal: abrir en la semana del ciclo (A-D) en curso ----------
+   Se deduce de los datos: se miran los talleres de la semana actual (lunes a viernes) y se
+   ve en qué tabla semanal está cada grupo; gana la semana con más talleres (así una
+   reposición en viernes no confunde). Si esta semana no hay talleres (vacaciones), se usa
+   la próxima semana que tenga. */
 (function(){
   const group = document.querySelector('.tabs-group[data-group="horario"]');
-  const panelsContainer = document.querySelector('[data-panels="horario"]');
-  if(!group || !panelsContainer || typeof WEEK_TYPE_BY_MONDAY === 'undefined') return;
-
-  // Si la URL ya apunta a una pestaña de Horario (#tab-week-x), respeta ese enlace.
-  const hashId = location.hash.slice(1);
-  if(hashId && group.querySelector(`.grade-tab[data-tab="${hashId}"]`)) return;
-
-  function lunesDe(d){
-    const dia = d.getDay(); // 0=domingo … 6=sábado
-    const diff = (dia === 0) ? -6 : (1 - dia);
-    const m = new Date(d);
-    m.setDate(d.getDate() + diff);
-    m.setHours(0, 0, 0, 0);
-    return m;
-  }
-  function iso(d){
-    return d.toISOString().slice(0, 10);
-  }
-
-  let cursor = lunesDe(new Date());
-  let tipo = null;
-  for(let i = 0; i < 60; i++){
-    const clave = iso(cursor);
-    if(WEEK_TYPE_BY_MONDAY[clave]){ tipo = WEEK_TYPE_BY_MONDAY[clave]; break; }
-    cursor.setDate(cursor.getDate() - 7);
-  }
-  if(!tipo) tipo = 'A';
-
-  const tabId = 'tab-week-' + tipo.toLowerCase();
-  const btn = group.querySelector(`.grade-tab[data-tab="${tabId}"]`);
-  const panel = document.getElementById(tabId);
-  if(btn && panel){
-    group.querySelectorAll('.grade-tab').forEach(b=>b.classList.toggle('active', b===btn));
-    panelsContainer.querySelectorAll('.tab-panel').forEach(p=>p.classList.toggle('active', p===panel));
-  }
+  if(!group) return;
+  const weekOf = {};   // 'tab-s-6-2' -> 'tab-week-a'
+  document.querySelectorAll('[id^="tab-week-"] .wk-rot-chip').forEach(ch => {
+    const c = [...ch.classList].find(x => x.startsWith('c-s-'));
+    if(c) weekOf['tab-s-' + c.slice(4)] = ch.closest('[id^="tab-week-"]').id;
+  });
+  const byWeek = {};   // lunes (yyyy-mm-dd) -> { 'tab-week-a': n, ... }
+  document.querySelectorAll('.tab-panel[id^="tab-s-"]').forEach(p => {
+    const w = weekOf[p.id]; if(!w) return;
+    p.querySelectorAll('.grade-table .col-fecha').forEach(td => {
+      const f = parseFecha(td.firstChild ? td.firstChild.textContent : td.textContent); if(!f) return;
+      const d = new Date(f.year, f.month, f.day); d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+      const k = dayKey(d); (byWeek[k] = byWeek[k] || {})[w] = (byWeek[k][w] || 0) + 1;
+    });
+  });
+  const now = new Date(); const mon = new Date(now.getFullYear(), now.getMonth(), now.getDate()); mon.setDate(mon.getDate() - ((mon.getDay() + 6) % 7));
+  const key = Object.keys(byWeek).sort().find(k => k >= dayKey(mon));
+  if(!key) return;
+  const counts = byWeek[key];
+  const current = Object.keys(counts).sort((a, b) => counts[b] - counts[a])[0];
+  const btn = group.querySelector(`.grade-tab[data-tab="${current}"]`);
+  if(!btn) return;
+  btn.classList.add('is-current');
+  const hash = location.hash.slice(1);
+  if(hash.startsWith('tab-week-') && document.getElementById(hash)) return;   // un enlace directo a otra semana manda
+  group.querySelectorAll('.grade-tab').forEach(b => b.classList.toggle('active', b === btn));
+  document.querySelectorAll('[data-panels="horario"] > .tab-panel').forEach(p => p.classList.toggle('active', p.id === current));
 })();
 
 function activarTab(tabId, grupo){
