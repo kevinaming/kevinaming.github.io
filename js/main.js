@@ -997,29 +997,75 @@ function sessionItemsHTML(targetSessions, lang, prefix){
 })();
 
 /* ---------- 00h · Lista de estudiantes (ventana emergente, solo con sesión iniciada) ----------
-   Los datos de los estudiantes (nombre, SIE, correo) NO viven en el sitio: el repositorio es
-   público. Se cargan desde un archivo .json que está solo en la computadora del maestro
-   (botón "Importar lista"), se guardan en este navegador y se borran al cerrar sesión.
-   Formato: { "<id de grupo>": { "salonHogar": "214", "estudiantes": [ { "nombre": "...", "sie": "...", "grado": "...", "correo": "..." } ] } }
-   Se muestra al tocar "N estudiantes" en la ficha de un grupo. */
+   La lista (nombre, SIE, grado) va CIFRADA en data/lista.enc.json (PBKDF2 600 000 + AES-GCM)
+   con una contraseña larga propia, distinta del PIN: el repositorio es público y un PIN de
+   4 dígitos se adivina en minutos. La contraseña se pide una sola vez por navegador; se guarda
+   la clave derivada (no la contraseña) y se borra al cerrar sesión. La lista descifrada solo
+   vive en memoria. Formato descifrado:
+   { "<id de grupo>": { "salonHogar": "214", "estudiantes": [ { "nombre": "...", "sie": "...", "grado": "..." } ] } }
+   Se abre al tocar "N estudiantes" en la ficha de un grupo o en la tarjeta del horario.
+   Para actualizar la lista hay que volver a cifrarla con la misma contraseña. */
 (function(){
-  const STORE = 'students-data-v1';
+  const KEY_STORE = 'students-key-v1';
+  const DATA_URL = 'data/lista.enc.json';
+  try { localStorage.removeItem('students-data-v1'); } catch(e) {}   // versión anterior (lista importada sin cifrar)
   const TXT = {
-    es: { title: 'Estudiantes', n: 'estudiantes', name: 'Nombre', sie: 'SIE', grade: 'Grado', mail: 'Correo', room: 'Salón hogar',
-          copy: 'Copiar lista', copied: 'Copiado ✓', imp: 'Importar lista (.json)', close: 'Cerrar', copySie: 'Copiar SIE',
-          none: 'No hay lista de estudiantes cargada para este grupo. Importa el archivo .json de estudiantes desde este dispositivo.',
-          bad: 'El archivo no tiene el formato esperado.', ok: 'Lista importada ✓',
-          priv: 'Estos datos solo se guardan en este dispositivo y se borran al cerrar sesión.', open: 'Ver estudiantes' },
-    en: { title: 'Students', n: 'students', name: 'Name', sie: 'SIE', grade: 'Grade', mail: 'Email', room: 'Home room',
-          copy: 'Copy list', copied: 'Copied ✓', imp: 'Import list (.json)', close: 'Close', copySie: 'Copy SIE',
-          none: 'No student list is loaded for this group. Import the students .json file from this device.',
-          bad: 'The file does not have the expected format.', ok: 'List imported ✓',
-          priv: 'This data is only stored on this device and is deleted when you log out.', open: 'View students' },
+    es: { title: 'Estudiantes', n: 'estudiantes', name: 'Nombre', sie: 'SIE', grade: 'Grado', room: 'Salón hogar',
+          copy: 'Copiar lista', copied: 'Copiado ✓', print: 'Imprimir lista', close: 'Cerrar', copySie: 'Copiar SIE',
+          filter: 'Buscar por nombre o SIE…', none: 'Este grupo no tiene estudiantes en la lista.',
+          ask: 'La lista de estudiantes está protegida. Escribe la contraseña de la lista (solo se pide una vez en este navegador).',
+          pass: 'Contraseña de la lista', unlock: 'Ver lista', bad: 'Contraseña incorrecta.', fail: 'No se pudo cargar la lista. Revisa la conexión e intenta de nuevo.',
+          wait: 'Abriendo…', attend: 'Asistencia', date: 'Fecha',
+          priv: 'Datos confidenciales de estudiantes. No los compartas. Se dejan de ver en este navegador al cerrar sesión.' },
+    en: { title: 'Students', n: 'students', name: 'Name', sie: 'SIE', grade: 'Grade', room: 'Home room',
+          copy: 'Copy list', copied: 'Copied ✓', print: 'Print list', close: 'Close', copySie: 'Copy SIE',
+          filter: 'Search by name or SIE…', none: 'This group has no students in the list.',
+          ask: 'The student list is protected. Enter the list password (asked only once in this browser).',
+          pass: 'List password', unlock: 'View list', bad: 'Incorrect password.', fail: 'Could not load the list. Check the connection and try again.',
+          wait: 'Opening…', attend: 'Attendance', date: 'Date',
+          priv: 'Confidential student data. Do not share it. It stops being visible in this browser when you log out.' },
   };
   const T = () => TXT[typeof i18nGetLang === 'function' && i18nGetLang() === 'en' ? 'en' : 'es'];
-  const load = () => { try { return JSON.parse(localStorage.getItem(STORE) || 'null'); } catch(e) { return null; } };
-  const save = d => { try { localStorage.setItem(STORE, JSON.stringify(d)); return true; } catch(e) { return false; } };
-  const wipe = () => { try { localStorage.removeItem(STORE); } catch(e) {} };
+  const b64ToBytes = b64 => Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+  const bytesToB64 = bytes => { let s = ''; new Uint8Array(bytes).forEach(b => { s += String.fromCharCode(b); }); return btoa(s); };
+
+  let data = null;           // lista descifrada (solo en memoria)
+  let payloadPromise = null;
+  function getPayload(){
+    if(!payloadPromise){
+      payloadPromise = fetch(DATA_URL, { cache: 'no-cache' }).then(r => { if(!r.ok) throw new Error('http'); return r.json(); });
+      payloadPromise.catch(() => { payloadPromise = null; });
+    }
+    return payloadPromise;
+  }
+  async function decryptWith(key){
+    const p = await getPayload();
+    const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64ToBytes(p.iv) }, key, b64ToBytes(p.cipher));
+    return JSON.parse(new TextDecoder().decode(plain));
+  }
+  async function unlockWithPassword(pass){
+    const p = await getPayload();
+    const material = await crypto.subtle.importKey('raw', new TextEncoder().encode(pass), { name: 'PBKDF2' }, false, ['deriveKey']);
+    const key = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt: b64ToBytes(p.salt), iterations: p.iterations, hash: 'SHA-256' },
+      material, { name: 'AES-GCM', length: 256 }, true, ['decrypt']);
+    let d;
+    try { d = await decryptWith(key); } catch(e) { const err = new Error('bad'); err.bad = true; throw err; }
+    try { localStorage.setItem(KEY_STORE, bytesToB64(await crypto.subtle.exportKey('raw', key))); } catch(e) {}
+    data = d; return d;
+  }
+  async function unlockFromStore(){
+    if(data) return data;
+    let raw = null; try { raw = localStorage.getItem(KEY_STORE); } catch(e) {}
+    if(!raw) return null;
+    try {
+      const key = await crypto.subtle.importKey('raw', b64ToBytes(raw), { name: 'AES-GCM' }, false, ['decrypt']);
+      data = await decryptWith(key); return data;
+    } catch(e) {
+      if(e instanceof DOMException && e.name === 'OperationError'){ try { localStorage.removeItem(KEY_STORE); } catch(_) {} }   // la lista se volvió a cifrar con otra clave
+      return null;
+    }
+  }
+  const wipe = () => { data = null; try { localStorage.removeItem(KEY_STORE); } catch(e) {} };
   window.addEventListener('auth-logout', wipe);
 
   const isStudentsItem = el => /estudiante|student/i.test(el.textContent);
@@ -1033,62 +1079,102 @@ function sessionItemsHTML(targetSessions, lang, prefix){
   }
   function el(tag, cls, text){ const e = document.createElement(tag); if(cls) e.className = cls; if(text != null) e.textContent = text; return e; }
 
-  let overlay = null, currentTab = null, lastFocus = null;
+  let overlay = null, currentPanel = null, lastFocus = null;
   function close(){
     if(!overlay) return;
-    overlay.remove(); overlay = null;
+    overlay.remove(); overlay = null; currentPanel = null;
     document.removeEventListener('keydown', onKey);
     if(lastFocus && lastFocus.focus) lastFocus.focus();
   }
   function onKey(e){ if(e.key === 'Escape') close(); }
 
-  function open(panel){
-    currentTab = panel.id.slice(6);
+  async function open(panel){
+    currentPanel = panel;
     lastFocus = document.activeElement;
-    render(panel);
     document.addEventListener('keydown', onKey);
+    const d = await unlockFromStore();
+    if(currentPanel !== panel) return;
+    d ? render(panel) : renderAsk(panel);
   }
 
-  function render(panel){
-    const t = T();
+  function shell(panel){
     if(overlay) overlay.remove();
     overlay = el('div', 'stu-overlay');
     const card = el('div', 'stu-card'); card.setAttribute('role', 'dialog'); card.setAttribute('aria-modal', 'true');
     overlay.appendChild(card);
     overlay.addEventListener('click', e => { if(e.target === overlay) close(); });
-
     const head = panel.querySelector('h2, h3');
+    const title = el('h2', 'stu-title', head ? head.textContent.trim() : panel.id.slice(6));
+    title.id = 'stu-title'; card.setAttribute('aria-labelledby', 'stu-title');
+    card.appendChild(title);
+    return card;
+  }
+  function metaChips(panel, grp){
+    const t = T();
     const items = [...panel.querySelectorAll('.panel-meta .pm-item')].map(i => i.textContent.trim());
-    const data = load();
-    const grp = data && data[currentTab];
-    const list = grp && Array.isArray(grp.estudiantes) ? grp.estudiantes : null;
-
-    card.appendChild(el('h2', 'stu-title', (head ? head.textContent.trim() : currentTab)));
-    card.appendChild(el('p', 'stu-sub', t.title + (list ? ' · ' + list.length + ' ' + t.n : '')));
     const meta = el('p', 'stu-meta');
     [items[0], items[1], items[3]].filter(Boolean).forEach(x => meta.appendChild(el('span', 'stu-chip', x)));
-    card.appendChild(meta);
+    if(grp && grp.salonHogar) meta.appendChild(el('span', 'stu-chip', t.room + ': ' + grp.salonHogar));
+    return meta;
+  }
+
+  function renderAsk(panel){
+    const t = T();
+    const card = shell(panel);
+    card.appendChild(el('p', 'stu-sub', t.title));
+    card.appendChild(el('p', 'stu-empty', t.ask));
+    const form = el('form', 'stu-ask');
+    const user = el('input'); user.type = 'text'; user.name = 'username'; user.value = 'lista-estudiantes'; user.autocomplete = 'username'; user.hidden = true;
+    const lbl = el('label', 'stu-ask-lbl', t.pass); lbl.htmlFor = 'stu-pass';
+    const inp = el('input', 'stu-ask-input'); inp.type = 'password'; inp.id = 'stu-pass'; inp.name = 'password'; inp.autocomplete = 'current-password'; inp.required = true; inp.spellcheck = false;
+    const msg = el('p', 'stu-msg stu-err'); msg.setAttribute('role', 'alert');
+    const bar = el('div', 'stu-actions');
+    const go = el('button', 'stu-btn', t.unlock); go.type = 'submit';
+    const cl = el('button', 'stu-btn stu-btn-alt', t.close); cl.type = 'button'; cl.addEventListener('click', close);
+    bar.append(go, cl);
+    form.append(user, lbl, inp, msg, bar);
+    form.addEventListener('submit', async e => {
+      e.preventDefault();
+      const pass = inp.value.trim(); if(!pass) return;
+      go.disabled = true; msg.textContent = ''; go.textContent = t.wait;
+      try { await unlockWithPassword(pass); if(currentPanel === panel) render(panel); }
+      catch(err){ msg.textContent = err.bad ? t.bad : t.fail; go.disabled = false; go.textContent = t.unlock; inp.select(); }
+    });
+    card.appendChild(form);
+    card.appendChild(el('p', 'stu-priv', t.priv));
+    document.body.appendChild(overlay);
+    inp.focus();
+  }
+
+  function render(panel){
+    const t = T();
+    const card = shell(panel);
+    const grp = data && data[panel.id.slice(6)];
+    const list = grp && Array.isArray(grp.estudiantes) ? grp.estudiantes : [];
+    card.appendChild(el('p', 'stu-sub', t.title + ' · ' + list.length + ' ' + t.n));
+    card.appendChild(metaChips(panel, grp));
 
     const msg = el('p', 'stu-msg'); msg.setAttribute('role', 'status');
-    if(list && list.length){
+    if(list.length){
+      const q = el('input', 'stu-filter'); q.type = 'search'; q.placeholder = t.filter; q.setAttribute('aria-label', t.filter);
+      if(list.length > 8) card.appendChild(q);
       const wrap = el('div', 'stu-scroll'); const tb = el('table', 'stu-table');
-      const hr = el('tr'); ['#', t.name, t.sie, t.grade, t.mail].forEach(h => hr.appendChild(el('th', null, h)));
+      const hr = el('tr'); ['#', t.name, t.sie, t.grade].forEach(h => hr.appendChild(el('th', null, h)));
       const th = el('thead'); th.appendChild(hr); tb.appendChild(th);
       const body = el('tbody');
+      const norm = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
       list.forEach((s, i) => {
-        const r = el('tr');
+        const r = el('tr'); r.dataset.q = norm(s.nombre) + ' ' + (s.sie || '');
         r.appendChild(el('td', 'stu-num', String(i + 1)));
         r.appendChild(el('td', 'stu-name', s.nombre || ''));
         const sie = el('td', 'stu-sie');
         const b = el('button', 'stu-sie-btn', s.sie || ''); b.type = 'button'; b.title = t.copySie;
-        b.addEventListener('click', () => { if(navigator.clipboard) navigator.clipboard.writeText(s.sie || '').then(() => { msg.textContent = t.copied; }); });
+        b.addEventListener('click', () => { if(navigator.clipboard) navigator.clipboard.writeText(s.sie || '').then(() => { msg.textContent = t.copied + ' ' + (s.sie || ''); }); });
         sie.appendChild(b); r.appendChild(sie);
         r.appendChild(el('td', null, s.grado || ''));
-        const mc = el('td', 'stu-mail');
-        if(s.correo){ const a = el('a', null, s.correo); a.href = 'mailto:' + s.correo; mc.appendChild(a); }
-        r.appendChild(mc);
         body.appendChild(r);
       });
+      q.addEventListener('input', () => { const v = norm(q.value.trim()); body.querySelectorAll('tr').forEach(r => { r.hidden = !!v && !r.dataset.q.includes(v); }); });
       tb.appendChild(body); wrap.appendChild(tb); card.appendChild(wrap);
     } else {
       card.appendChild(el('p', 'stu-empty', t.none));
@@ -1096,35 +1182,43 @@ function sessionItemsHTML(targetSessions, lang, prefix){
     card.appendChild(msg);
 
     const bar = el('div', 'stu-actions');
-    if(list && list.length){
+    if(list.length){
       const cp = el('button', 'stu-btn', t.copy); cp.type = 'button';
       cp.addEventListener('click', () => {
-        const txt = list.map((s, i) => [i + 1, s.nombre, s.sie, s.grado || '', s.correo || ''].join('\t')).join('\n');
+        const txt = [['#', t.name, t.sie, t.grade].join('\t')].concat(list.map((s, i) => [i + 1, s.nombre, s.sie, s.grado || ''].join('\t'))).join('\n');
         if(navigator.clipboard) navigator.clipboard.writeText(txt).then(() => { msg.textContent = t.copied; });
       });
-      bar.appendChild(cp);
+      const pr = el('button', 'stu-btn stu-btn-alt', t.print); pr.type = 'button';
+      pr.addEventListener('click', () => printList(panel, grp, list));
+      bar.append(cp, pr);
     }
-    const file = el('input'); file.type = 'file'; file.accept = '.json,application/json'; file.hidden = true;
-    file.addEventListener('change', () => {
-      const f = file.files && file.files[0]; if(!f) return;
-      const rd = new FileReader();
-      rd.onload = () => {
-        try {
-          const d = JSON.parse(rd.result);
-          const ok = d && typeof d === 'object' && Object.values(d).every(g => g && Array.isArray(g.estudiantes));
-          if(!ok || !save(d)) throw new Error('fmt');
-          render(panel); const m = overlay.querySelector('.stu-msg'); if(m) m.textContent = T().ok;
-        } catch(err){ msg.textContent = t.bad; }
-      };
-      rd.readAsText(f);
-    });
-    const im = el('button', 'stu-btn stu-btn-alt', t.imp); im.type = 'button'; im.addEventListener('click', () => file.click());
     const cl = el('button', 'stu-btn stu-btn-alt', t.close); cl.type = 'button'; cl.addEventListener('click', close);
-    bar.append(im, cl, file);
+    bar.appendChild(cl);
     card.appendChild(bar);
     card.appendChild(el('p', 'stu-priv', t.priv));
     document.body.appendChild(overlay);
     cl.focus();
+  }
+
+  // Hoja para imprimir: lista con columna de asistencia en blanco
+  function printList(panel, grp, list){
+    const t = T();
+    const w = window.open('', '_blank'); if(!w) return;
+    const doc = w.document;
+    doc.title = (panel.querySelector('h2, h3')?.textContent.trim() || '') + ' — ' + t.title;
+    const st = doc.createElement('style');
+    st.textContent = 'body{font-family:Arial,sans-serif;margin:28px;color:#111}h1{font-size:20px;margin:0 0 4px}p{margin:0 0 14px;color:#444;font-size:13px}table{border-collapse:collapse;width:100%;font-size:13px}th,td{border:1px solid #999;padding:6px 8px;text-align:left}th{background:#eee}td.c{width:22%}';
+    doc.head.appendChild(st);
+    const h = doc.createElement('h1'); h.textContent = doc.title; doc.body.appendChild(h);
+    const items = [...panel.querySelectorAll('.panel-meta .pm-item')].map(i => i.textContent.trim());
+    const p = doc.createElement('p');
+    p.textContent = [items[0], items[1], items[3], grp && grp.salonHogar ? t.room + ': ' + grp.salonHogar : '', list.length + ' ' + t.n, t.date + ': ____________'].filter(Boolean).join(' · ');
+    doc.body.appendChild(p);
+    const tb = doc.createElement('table');
+    const hr = tb.insertRow(); ['#', t.name, t.sie, t.grade, t.attend].forEach(x => { const c = doc.createElement('th'); c.textContent = x; hr.appendChild(c); });
+    list.forEach((s, i) => { const r = tb.insertRow(); [String(i + 1), s.nombre || '', s.sie || '', s.grado || '', ''].forEach((x, j) => { const c = r.insertCell(); c.textContent = x; if(j === 4) c.className = 'c'; }); });
+    doc.body.appendChild(tb);
+    w.focus(); setTimeout(() => w.print(), 200);
   }
 
   function activate(target){
@@ -1132,6 +1226,10 @@ function sessionItemsHTML(targetSessions, lang, prefix){
     const it = target.closest('.pm-students'); if(!it) return;
     const panel = it.closest('.tab-panel'); if(panel) open(panel);
   }
+  window.abrirListaEstudiantes = tabId => {
+    if(!document.documentElement.classList.contains('is-auth')) return;
+    const panel = document.getElementById(tabId); if(panel) open(panel);
+  };
   document.addEventListener('click', e => activate(e.target));
   document.addEventListener('keydown', e => { if((e.key === 'Enter' || e.key === ' ') && e.target.classList && e.target.classList.contains('pm-students')){ e.preventDefault(); activate(e.target); } });
   window.addEventListener('auth-logout', close);
@@ -1191,6 +1289,7 @@ function sessionItemsHTML(targetSessions, lang, prefix){
     card.appendChild(band);
 
     // Datos de la ficha, con sus mismos iconos
+    const auth = document.documentElement.classList.contains('is-auth') && typeof window.abrirListaEstudiantes === 'function';
     const meta = el('ul', 'crs-meta');
     panel.querySelectorAll('.panel-meta .pm-item').forEach((it, i) => {
       const li = el('li'); const svg = it.querySelector('svg'); if(svg) li.appendChild(svg.cloneNode(true));
@@ -1198,6 +1297,12 @@ function sessionItemsHTML(targetSessions, lang, prefix){
       if(t.labels[i]) tx.appendChild(el('span', 'crs-meta-lbl', t.labels[i]));
       tx.appendChild(el('span', 'crs-meta-val', it.textContent.trim()));
       li.appendChild(tx); meta.appendChild(li);
+      if(i === 2 && auth && it.classList.contains('pm-students')){
+        li.classList.add('crs-students'); li.setAttribute('role', 'button'); li.tabIndex = 0; li.title = t.students;
+        const go = () => { close(); window.abrirListaEstudiantes(tabId); };
+        li.addEventListener('click', go);
+        li.addEventListener('keydown', e => { if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); go(); } });
+      }
     });
     card.appendChild(meta);
 
@@ -1239,10 +1344,9 @@ function sessionItemsHTML(targetSessions, lang, prefix){
       setTimeout(() => { if(typeof mostrarSalonPorId === 'function') mostrarSalonPorId(tabId, {scroll: true}); }, 300);
     });
     actions.appendChild(all);
-    const stu = panel.querySelector('.pm-students');
-    if(stu && document.documentElement.classList.contains('is-auth')){
+    if(auth && panel.querySelector('.pm-students')){
       const b = el('button', 'stu-btn stu-btn-alt', t.students); b.type = 'button';
-      b.addEventListener('click', () => { close(); stu.click(); });
+      b.addEventListener('click', () => { close(); window.abrirListaEstudiantes(tabId); });
       actions.appendChild(b);
     }
     const cl = el('button', 'stu-btn stu-btn-alt', t.close); cl.type = 'button'; cl.addEventListener('click', close);

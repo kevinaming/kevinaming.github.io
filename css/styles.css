@@ -1008,3 +1008,15 @@ table.grp-table .grp-idx{font-family:'IBM Plex Mono',monospace; font-size:.76rem
 .wk-now-badge::before{content:''; display:inline-block; width:6px; height:6px; margin-right:5px; border-radius:50%; background:currentColor; vertical-align:middle; animation:wk-now-pulse 1.6s ease-in-out infinite;}
 @keyframes wk-now-pulse{0%,100%{opacity:1;}50%{opacity:.25;}}
 @media (prefers-reduced-motion: reduce){.wk-now-badge::before{animation:none;}}
+
+/* Lista de estudiantes: contraseña, búsqueda y enlace desde la tarjeta del curso */
+.stu-ask{display:flex; flex-direction:column; gap:6px; margin-top:4px;}
+.stu-ask-lbl{font-family:'IBM Plex Mono',monospace; font-size:.72rem; text-transform:uppercase; letter-spacing:.04em; color:var(--ink-soft);}
+.stu-ask-input, .stu-filter{width:100%; box-sizing:border-box; padding:9px 12px; border:1.5px solid var(--line); border-radius:10px; background:var(--paper); color:var(--ink); font-size:.92rem;}
+.stu-ask-input:focus, .stu-filter:focus{outline:none; border-color:var(--teal);}
+.stu-filter{margin:0 0 10px;}
+.stu-err{color:#b3261e;}
+.crs-meta li.crs-students{cursor:pointer; border-radius:8px;}
+.crs-meta li.crs-students .crs-meta-val{text-decoration:underline dotted; text-underline-offset:3px; color:var(--teal-deep);}
+.crs-meta li.crs-students:hover .crs-meta-val, .crs-meta li.crs-students:focus-visible .crs-meta-val{color:var(--teal);}
+.crs-meta li.crs-students:focus-visible{outline:2px solid var(--teal); outline-offset:2px;}
