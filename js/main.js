@@ -127,6 +127,8 @@ function parseHoraRango(text){
 }
 
 function pad2(n){ return String(n).padStart(2,'0'); }
+// Texto de un dato de la ficha (.pm-item) sin el teléfono que se le agrega al maestro con sesión iniciada
+function pmItemText(it){ return [...it.childNodes].filter(n => !(n.classList && n.classList.contains('pm-tel-link'))).map(n => n.textContent).join('').trim(); }
 
 function fadeIn(el){
   el.style.opacity = '0';
@@ -1051,7 +1053,7 @@ function sessionItemsHTML(targetSessions, lang, prefix){
     let d;
     try { d = await decryptWith(key); } catch(e) { const err = new Error('bad'); err.bad = true; throw err; }
     try { localStorage.setItem(KEY_STORE, bytesToB64(await crypto.subtle.exportKey('raw', key))); } catch(e) {}
-    data = d; return d;
+    data = d; announce(); return d;
   }
   async function unlockFromStore(){
     if(data) return data;
@@ -1059,14 +1061,20 @@ function sessionItemsHTML(targetSessions, lang, prefix){
     if(!raw) return null;
     try {
       const key = await crypto.subtle.importKey('raw', b64ToBytes(raw), { name: 'AES-GCM' }, false, ['decrypt']);
-      data = await decryptWith(key); return data;
+      data = await decryptWith(key); announce(); return data;
     } catch(e) {
       if(e instanceof DOMException && e.name === 'OperationError'){ try { localStorage.removeItem(KEY_STORE); } catch(_) {} }   // la lista se volvió a cifrar con otra clave
       return null;
     }
   }
+  // Avisa a otros bloques (teléfonos de maestros) que la lista está abierta
+  function announce(){ window.dispatchEvent(new CustomEvent('lista-unlocked', { detail: data })); }
   const wipe = () => { data = null; try { localStorage.removeItem(KEY_STORE); } catch(e) {} };
   window.addEventListener('auth-logout', wipe);
+  // Con sesión iniciada y la clave ya guardada, se abre sola al cargar la página
+  const isAuth = () => document.documentElement.classList.contains('is-auth');
+  if(isAuth()) unlockFromStore();
+  new MutationObserver(() => { if(isAuth() && !data) unlockFromStore(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
 
   const isStudentsItem = el => /estudiante|student/i.test(el.textContent);
   function mark(){
@@ -1111,7 +1119,7 @@ function sessionItemsHTML(targetSessions, lang, prefix){
   }
   function metaChips(panel, grp){
     const t = T();
-    const items = [...panel.querySelectorAll('.panel-meta .pm-item')].map(i => i.textContent.trim());
+    const items = [...panel.querySelectorAll('.panel-meta .pm-item')].map(pmItemText);
     const meta = el('p', 'stu-meta');
     [items[0], items[1], items[3]].filter(Boolean).forEach(x => meta.appendChild(el('span', 'stu-chip', x)));
     if(grp && grp.salonHogar) meta.appendChild(el('span', 'stu-chip', t.room + ': ' + grp.salonHogar));
@@ -1210,7 +1218,7 @@ function sessionItemsHTML(targetSessions, lang, prefix){
     st.textContent = 'body{font-family:Arial,sans-serif;margin:28px;color:#111}h1{font-size:20px;margin:0 0 4px}p{margin:0 0 14px;color:#444;font-size:13px}table{border-collapse:collapse;width:100%;font-size:13px}th,td{border:1px solid #999;padding:6px 8px;text-align:left}th{background:#eee}td.c{width:22%}';
     doc.head.appendChild(st);
     const h = doc.createElement('h1'); h.textContent = doc.title; doc.body.appendChild(h);
-    const items = [...panel.querySelectorAll('.panel-meta .pm-item')].map(i => i.textContent.trim());
+    const items = [...panel.querySelectorAll('.panel-meta .pm-item')].map(pmItemText);
     const p = doc.createElement('p');
     p.textContent = [items[0], items[1], items[3], grp && grp.salonHogar ? t.room + ': ' + grp.salonHogar : '', list.length + ' ' + t.n, t.date + ': ____________'].filter(Boolean).join(' · ');
     doc.body.appendChild(p);
@@ -1235,6 +1243,46 @@ function sessionItemsHTML(targetSessions, lang, prefix){
   window.addEventListener('auth-logout', close);
   mark();
   window.I18N_RERENDER_HOOKS.push(() => { mark(); });
+})();
+
+/* ---------- 00j · Teléfonos de los maestros (solo con sesión iniciada y la lista abierta) ----------
+   Los teléfonos van dentro de la lista cifrada (data/lista.enc.json, clave "_maestros":
+   { "Nombre como sale en la ficha": "787-000-0000" o null }). Con la lista abierta, junto a cada
+   maestro/a de las fichas sale su número para llamar con un toque; si aún no hay número, el
+   nombre sale en rojo. La tarjeta del horario muestra lo mismo. Al cerrar sesión se quita todo. */
+(function(){
+  const norm = s => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+  const missingText = () => (typeof i18nGetLang === 'function' && i18nGetLang() === 'en') ? 'Phone number missing' : 'Falta su número de teléfono';
+  function undo(){
+    document.querySelectorAll('.pm-tel-link').forEach(a => a.remove());
+    document.querySelectorAll('.pm-teacher').forEach(it => { it.classList.remove('pm-teacher', 'pm-nophone'); delete it.dataset.tel; it.removeAttribute('title'); });
+  }
+  function apply(phones){
+    undo();
+    if(!phones || typeof phones !== 'object') return;
+    const map = {}; Object.keys(phones).forEach(n => { map[norm(n)] = phones[n]; });
+    document.querySelectorAll('.tab-panel[id^="tab-s-"] .panel-meta').forEach(meta => {
+      const items = meta.querySelectorAll('.pm-item');
+      [3, 5].forEach(i => {   // 3 = maestro/a de salón hogar · 5 = maestro/a que da la clase
+        const it = items[i]; if(!it) return;
+        const name = pmItemText(it); if(!name || /^vacante$/i.test(name)) return;
+        const tel = map[norm(name)];
+        it.classList.add('pm-teacher');
+        if(tel){
+          it.dataset.tel = tel;
+          const a = document.createElement('a'); a.className = 'pm-tel-link'; a.href = 'tel:+1' + tel.replace(/\D/g, ''); a.textContent = tel;
+          a.setAttribute('aria-label', (typeof i18nGetLang === 'function' && i18nGetLang() === 'en' ? 'Call ' : 'Llamar a ') + name);
+          it.appendChild(a);
+        } else {
+          it.classList.add('pm-nophone'); it.title = missingText();
+        }
+      });
+    });
+  }
+  let last = null;
+  window.addEventListener('lista-unlocked', e => { last = e.detail && e.detail._maestros; apply(last); });
+  window.addEventListener('auth-logout', () => { last = null; undo(); });
+  window.I18N_RERENDER_HOOKS.push(() => { if(last) apply(last); });
 })();
 
 /* ---------- 00i · Tarjeta del curso al tocar un grupo en el horario semanal ----------
@@ -1295,7 +1343,15 @@ function sessionItemsHTML(targetSessions, lang, prefix){
       const li = el('li'); const svg = it.querySelector('svg'); if(svg) li.appendChild(svg.cloneNode(true));
       const tx = el('span', 'crs-meta-txt');
       if(t.labels[i]) tx.appendChild(el('span', 'crs-meta-lbl', t.labels[i]));
-      tx.appendChild(el('span', 'crs-meta-val', it.textContent.trim()));
+      const val = el('span', 'crs-meta-val', pmItemText(it));
+      tx.appendChild(val);
+      if(it.dataset.tel){
+        const a = el('a', 'crs-tel', it.dataset.tel); a.href = 'tel:+1' + it.dataset.tel.replace(/\D/g, '');
+        a.setAttribute('aria-label', (L === 'en' ? 'Call ' : 'Llamar a ') + pmItemText(it));
+        tx.appendChild(a);
+      } else if(it.classList.contains('pm-nophone')){
+        val.classList.add('crs-nophone'); val.title = it.title;
+      }
       li.appendChild(tx); meta.appendChild(li);
       if(i === 2 && auth && it.classList.contains('pm-students')){
         li.classList.add('crs-students'); li.setAttribute('role', 'button'); li.tabIndex = 0; li.title = t.students;

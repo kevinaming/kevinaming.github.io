@@ -1027,3 +1027,16 @@ html:has(.stu-overlay), html:has(.stu-overlay) body{overflow:hidden; overscroll-
 .stu-overlay{overscroll-behavior:contain;}
 .stu-card{max-height:calc(100dvh - 40px); overscroll-behavior:contain;}
 .stu-scroll{overscroll-behavior:contain; -webkit-overflow-scrolling:touch;}
+
+/* Teléfonos de los maestros (sesión iniciada + lista abierta): número para llamar, o nombre en rojo si falta */
+:root{--miss:#c62828;}
+:root[data-theme="dark"]{--miss:#ff8a80;}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]):not([data-theme="dark"]){--miss:#ff8a80;} }
+.pm-tel-link{margin-left:6px; padding:1px 8px; border-radius:999px; border:1px solid var(--line); color:var(--teal-deep); font-size:.85em; text-decoration:none; white-space:nowrap;}
+.pm-tel-link::before{content:'☎ ';}
+.pm-tel-link:hover, .pm-tel-link:focus-visible{border-color:var(--teal); color:var(--teal);}
+.panel-meta .pm-item.pm-nophone{color:var(--miss); font-weight:600;}
+.crs-tel{display:inline-block; margin-top:3px; color:var(--teal-deep); font-size:.88rem; text-decoration:none; font-weight:600;}
+.crs-tel::before{content:'☎ ';}
+.crs-tel:hover{text-decoration:underline;}
+.crs-meta-val.crs-nophone{color:var(--miss);}
