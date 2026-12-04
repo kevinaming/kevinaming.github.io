@@ -276,6 +276,7 @@ const I18N_SUBJECTS = [
   ['Teatro', 'Theater'],
   ['Ciencias', 'Science'],
   ['Español', 'Spanish'],
+  ['Salud Escolar', 'School Health'],
   ['Salud', 'Health'],
   ['BA', 'Fine Arts'],
 ];

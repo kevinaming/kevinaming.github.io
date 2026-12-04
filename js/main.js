@@ -128,6 +128,17 @@ function parseHoraRango(text){
 
 function pad2(n){ return String(n).padStart(2,'0'); }
 // Texto de un dato de la ficha (.pm-item) sin el teléfono que se le agrega al maestro con sesión iniciada
+// Qué dato es un .pm-item, según su ícono (no según su posición: a algunas fichas les falta la materia)
+function pmItemKind(it){
+  const h = it.querySelector('svg')?.innerHTML || '';
+  if(h.includes('M3.5 9.5h17')) return 'fecha';
+  if(h.includes('cx="14.3"')) return 'salon';
+  if(h.includes('cx="9" cy="8"')) return 'estudiantes';
+  if(h.includes('M4 11.2')) return 'hogar';
+  if(h.includes('M3.5 5.8')) return 'materia';
+  if(h.includes('y="4" width="17" height="12"')) return 'clase';
+  return '';
+}
 function pmItemText(it){ return [...it.childNodes].filter(n => !(n.classList && n.classList.contains('pm-tel-link'))).map(n => n.textContent).join('').trim(); }
 
 function fadeIn(el){
@@ -1262,9 +1273,8 @@ function sessionItemsHTML(targetSessions, lang, prefix){
     if(!phones || typeof phones !== 'object') return;
     const map = {}; Object.keys(phones).forEach(n => { map[norm(n)] = phones[n]; });
     document.querySelectorAll('.tab-panel[id^="tab-s-"] .panel-meta').forEach(meta => {
-      const items = meta.querySelectorAll('.pm-item');
-      [3, 5].forEach(i => {   // 3 = maestro/a de salón hogar · 5 = maestro/a que da la clase
-        const it = items[i]; if(!it) return;
+      meta.querySelectorAll('.pm-item').forEach(it => {
+        const kind = pmItemKind(it); if(kind !== 'hogar' && kind !== 'clase') return;
         const name = pmItemText(it); if(!name || /^vacante$/i.test(name)) return;
         const tel = map[norm(name)];
         it.classList.add('pm-teacher');
@@ -1293,11 +1303,11 @@ function sessionItemsHTML(targetSessions, lang, prefix){
     es: { next: 'Próximo taller', today: 'Hoy', none: 'Ya se dieron todos los talleres de este grupo.', last: 'Último taller',
           progress: (a, b) => `Taller ${a} de ${b}`, done: (a, b) => `${a} de ${b} talleres dados`,
           all: 'Ver todos los talleres', students: 'Ver estudiantes', close: 'Cerrar', unit: 'Unidad',
-          labels: ['Día y hora', 'Salón del taller', 'Estudiantes', 'Maestro/a de salón hogar', 'Materia en ese período', 'Maestro/a que da la clase'] },
+          labels: { fecha: 'Día y hora', salon: 'Salón del taller', estudiantes: 'Estudiantes', hogar: 'Maestro/a de salón hogar', materia: 'Materia en ese período', clase: 'Maestro/a que da la clase' } },
     en: { next: 'Next workshop', today: 'Today', none: 'All workshops for this group have been given.', last: 'Last workshop',
           progress: (a, b) => `Workshop ${a} of ${b}`, done: (a, b) => `${a} of ${b} workshops given`,
           all: 'See all workshops', students: 'See students', close: 'Close', unit: 'Unit',
-          labels: ['Day and time', 'Workshop room', 'Students', 'Homeroom teacher', 'Subject in that period', 'Teacher of that class'] },
+          labels: { fecha: 'Day and time', salon: 'Workshop room', estudiantes: 'Students', hogar: 'Homeroom teacher', materia: 'Subject in that period', clase: 'Teacher of that class' } },
   };
   const lang = () => (typeof i18nGetLang === 'function' && i18nGetLang() === 'en') ? 'en' : 'es';
   function el(tag, cls, text){ const e = document.createElement(tag); if(cls) e.className = cls; if(text != null) e.textContent = text; return e; }
@@ -1342,7 +1352,7 @@ function sessionItemsHTML(targetSessions, lang, prefix){
     panel.querySelectorAll('.panel-meta .pm-item').forEach((it, i) => {
       const li = el('li'); const svg = it.querySelector('svg'); if(svg) li.appendChild(svg.cloneNode(true));
       const tx = el('span', 'crs-meta-txt');
-      if(t.labels[i]) tx.appendChild(el('span', 'crs-meta-lbl', t.labels[i]));
+      const lbl = t.labels[pmItemKind(it)]; if(lbl) tx.appendChild(el('span', 'crs-meta-lbl', lbl));
       const val = el('span', 'crs-meta-val', pmItemText(it));
       tx.appendChild(val);
       if(it.dataset.tel){
@@ -1353,7 +1363,7 @@ function sessionItemsHTML(targetSessions, lang, prefix){
         val.classList.add('crs-nophone'); val.title = it.title;
       }
       li.appendChild(tx); meta.appendChild(li);
-      if(i === 2 && auth && it.classList.contains('pm-students')){
+      if(auth && it.classList.contains('pm-students')){
         li.classList.add('crs-students'); li.setAttribute('role', 'button'); li.tabIndex = 0; li.title = t.students;
         const go = () => { close(); window.abrirListaEstudiantes(tabId); };
         li.addEventListener('click', go);
