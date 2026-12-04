@@ -1337,6 +1337,47 @@ document.querySelectorAll('.tabs-group').forEach(group=>{
   document.querySelectorAll('[data-panels="horario"] > .tab-panel').forEach(p => p.classList.toggle('active', p.id === current));
 })();
 
+/* ---------- 01c · Horario semanal: resaltar el taller que se está dando ahora ----------
+   Sale de los datos de cada grupo (fecha y hora de cada sesión): si hoy hay una sesión cuya
+   hora incluye este momento, se resalta la celda de ese grupo en la columna del día de hoy.
+   Los días cancelados no se resaltan. Se revisa cada 30 segundos. */
+(function(){
+  const tables = document.querySelectorAll('[id^="tab-week-"] .weekly-table');
+  if(!tables.length) return;
+  const sesiones = [];   // { grupo: 'ee-r1-kinder', key: 'yyyy-mm-dd', ini: min, fin: min }
+  document.querySelectorAll('.tab-panel[id^="tab-s-"]').forEach(p => {
+    const grupo = p.id.slice(6);
+    p.querySelectorAll('.grade-table tbody tr').forEach(r => {
+      const fc = r.querySelector('.col-fecha');
+      const f = fc && parseFecha(fc.firstChild ? fc.firstChild.textContent : fc.textContent);
+      const hr = parseHoraRango(r.querySelector('.col-hora')?.textContent || '');
+      if(!f || !hr) return;
+      sesiones.push({ grupo, key: dayKey(new Date(f.year, f.month, f.day)), ini: hr[0].h*60 + hr[0].min, fin: hr[1].h*60 + hr[1].min });
+    });
+  });
+  function badgeText(){ return (window.i18nGetLang && i18nGetLang() === 'en') ? 'Now' : 'Ahora'; }
+  function update(){
+    document.querySelectorAll('.wk-rotation.is-now').forEach(c => { c.classList.remove('is-now'); c.querySelector('.wk-now-badge')?.remove(); });
+    const now = new Date(); const key = dayKey(now); const wd = now.getDay();
+    if(wd < 1 || wd > 5 || CANCELLED_DAYS[key]) return;
+    const m = now.getHours()*60 + now.getMinutes();
+    const ahora = sesiones.filter(s => s.key === key && m >= s.ini && m < s.fin).map(s => s.grupo);
+    if(!ahora.length) return;
+    tables.forEach(t => t.querySelectorAll('tbody tr').forEach(tr => {
+      const cell = [...tr.children].filter(td => !td.classList.contains('wk-slotlabel'))[wd - 1];
+      if(!cell || !cell.classList.contains('wk-rotation')) return;
+      if(!ahora.some(g => cell.querySelector('.wk-rot-chip.c-s-' + g))) return;
+      cell.classList.add('is-now');
+      const b = document.createElement('span'); b.className = 'wk-now-badge'; b.textContent = badgeText();
+      cell.prepend(b);
+    }));
+  }
+  update();
+  setInterval(update, 30000);
+  document.addEventListener('visibilitychange', () => { if(!document.hidden) update(); });
+  window.I18N_RERENDER_HOOKS.push(() => document.querySelectorAll('.wk-now-badge').forEach(b => { b.textContent = badgeText(); }));
+})();
+
 function activarTab(tabId, grupo){
   const group = document.querySelector(`.tabs-group[data-group="${grupo}"]`);
   const panelsContainer = document.querySelector(`[data-panels="${grupo}"]`);

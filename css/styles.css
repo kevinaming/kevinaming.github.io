@@ -1001,3 +1001,10 @@ table.grp-table .grp-idx{font-family:'IBM Plex Mono',monospace; font-size:.76rem
 
 /* Semana del ciclo en curso (horario semanal) */
 .tabs-group[data-group="horario"] .grade-tab.is-current::after{content:''; display:inline-block; width:7px; height:7px; margin-left:7px; border-radius:50%; background:var(--mango); vertical-align:middle;}
+
+/* Horario semanal: taller que se está dando ahora */
+.wk-cell.wk-rotation.is-now{position:relative; border:2px solid var(--mango); background:color-mix(in srgb, var(--mango) 14%, var(--paper)); box-shadow:0 0 0 4px color-mix(in srgb, var(--mango) 22%, transparent);}
+.wk-now-badge{position:absolute; top:-10px; right:10px; padding:2px 8px; border-radius:999px; background:var(--mango); color:#3a2606; font-size:.66rem; font-weight:700; letter-spacing:.06em; text-transform:uppercase; line-height:1.4;}
+.wk-now-badge::before{content:''; display:inline-block; width:6px; height:6px; margin-right:5px; border-radius:50%; background:currentColor; vertical-align:middle; animation:wk-now-pulse 1.6s ease-in-out infinite;}
+@keyframes wk-now-pulse{0%,100%{opacity:1;}50%{opacity:.25;}}
+@media (prefers-reduced-motion: reduce){.wk-now-badge::before{animation:none;}}
