@@ -973,3 +973,28 @@ table.grp-table .grp-idx{font-family:'IBM Plex Mono',monospace; font-size:.76rem
 .stu-btn-alt:hover{background:none; border-color:var(--teal);}
 .stu-priv{margin:10px 0 0; font-size:.74rem; color:var(--ink-soft);}
 @media (max-width:560px){ .stu-table th:nth-child(4), .stu-table td:nth-child(4){display:none;} }
+
+/* Tarjeta del curso (horario semanal) */
+.wk-rotation.crs-link{cursor:pointer; transition:border-color .15s, transform .15s;}
+.wk-rotation.crs-link:hover, .wk-rotation.crs-link:focus-visible{border-color:var(--teal); border-style:solid; outline:none; transform:translateY(-1px);}
+.crs-card{padding:0; max-width:520px; overflow:auto;}
+.crs-head{background:var(--tab-bg, var(--paper-alt)); color:var(--tab-fg, var(--teal-deep)); padding:20px 22px 16px;}
+.crs-title{font-family:'Fraunces',serif; font-size:1.35rem; margin:0; color:inherit;}
+.crs-course{margin:4px 0 0; font-size:.9rem; opacity:.9;}
+.crs-meta{list-style:none; margin:0; padding:14px 22px 4px; display:grid; grid-template-columns:1fr 1fr; gap:10px 16px; font-size:.9rem; color:var(--ink);}
+.crs-meta li{display:flex; align-items:flex-start; gap:9px;}
+.crs-meta-txt{display:flex; flex-direction:column;}
+.crs-meta-lbl{font-family:'IBM Plex Mono',monospace; font-size:.64rem; text-transform:uppercase; letter-spacing:.05em; color:var(--ink-soft);}
+.crs-meta-val{font-weight:500;}
+.crs-meta svg{width:16px; height:16px; flex:none; opacity:.65; margin-top:6px;}
+.crs-next{margin:12px 22px 0; padding:12px 14px; border:1.5px solid var(--line); border-radius:12px; background:var(--paper);}
+.crs-next-label{font-family:'IBM Plex Mono',monospace; font-size:.7rem; text-transform:uppercase; letter-spacing:.05em; color:var(--mango-deep);}
+.crs-next-when{margin-top:5px; font-weight:600; color:var(--teal-deep); display:flex; flex-wrap:wrap; align-items:center; gap:6px;}
+.crs-today{font-family:'IBM Plex Mono',monospace; font-size:.68rem; text-transform:uppercase; background:var(--mango); color:#fff; padding:2px 8px; border-radius:999px;}
+.crs-next-topic{margin-top:6px; font-weight:600; font-size:.92rem; color:var(--ink);}
+.crs-next-desc{margin-top:3px; font-size:.84rem; color:var(--ink-soft);}
+.crs-progress{display:flex; align-items:center; gap:10px; margin:12px 22px 0; font-size:.8rem; color:var(--ink-soft);}
+.crs-bar{flex:1; height:6px; border-radius:999px; background:var(--paper-alt); overflow:hidden;}
+.crs-bar span{display:block; height:100%; background:var(--teal); border-radius:999px;}
+.crs-card .stu-actions{padding:14px 22px 20px; margin:0;}
+@media (max-width:480px){ .crs-meta{grid-template-columns:1fr;} }

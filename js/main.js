@@ -1139,6 +1139,140 @@ function sessionItemsHTML(targetSessions, lang, prefix){
   window.I18N_RERENDER_HOOKS.push(() => { mark(); });
 })();
 
+/* ---------- 00i · Tarjeta del curso al tocar un grupo en el horario semanal ----------
+   Toma los datos de la ficha del grupo (#tab-s-...): curso, día y hora, salón, estudiantes,
+   maestro, materia, el próximo taller (fecha, hora y tema) y el avance (taller n de N). */
+(function(){
+  const TXT = {
+    es: { next: 'Próximo taller', today: 'Hoy', none: 'Ya se dieron todos los talleres de este grupo.', last: 'Último taller',
+          progress: (a, b) => `Taller ${a} de ${b}`, done: (a, b) => `${a} de ${b} talleres dados`,
+          all: 'Ver todos los talleres', students: 'Ver estudiantes', close: 'Cerrar', unit: 'Unidad',
+          labels: ['Día y hora', 'Salón del taller', 'Estudiantes', 'Maestro/a de salón hogar', 'Materia en ese período', 'Maestro/a que da la clase'] },
+    en: { next: 'Next workshop', today: 'Today', none: 'All workshops for this group have been given.', last: 'Last workshop',
+          progress: (a, b) => `Workshop ${a} of ${b}`, done: (a, b) => `${a} of ${b} workshops given`,
+          all: 'See all workshops', students: 'See students', close: 'Close', unit: 'Unit',
+          labels: ['Day and time', 'Workshop room', 'Students', 'Homeroom teacher', 'Subject in that period', 'Teacher of that class'] },
+  };
+  const lang = () => (typeof i18nGetLang === 'function' && i18nGetLang() === 'en') ? 'en' : 'es';
+  function el(tag, cls, text){ const e = document.createElement(tag); if(cls) e.className = cls; if(text != null) e.textContent = text; return e; }
+
+  function sessions(panel){
+    return [...panel.querySelectorAll('.grade-table tbody tr')].map(r => {
+      const fc = r.querySelector('.col-fecha');
+      const f = fc ? parseFecha(fc.firstChild ? fc.firstChild.textContent : fc.textContent) : null;
+      const hr = parseHoraRango(r.querySelector('.col-hora')?.textContent || '');
+      const st = r.querySelector('.col-tema strong');
+      const tema = st ? [...st.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join('').trim() : '';
+      const desc = r.querySelector('.col-tema .desc')?.textContent.trim() || '';
+      return { num: r.querySelector('.col-num')?.textContent.trim(), f, hr, hora: r.querySelector('.col-hora')?.textContent.trim() || '',
+               unidad: r.querySelector('.col-unidad')?.textContent.trim() || '', tema, desc };
+    }).filter(s => s.f);
+  }
+
+  let overlay = null, lastFocus = null;
+  function close(){ if(!overlay) return; overlay.remove(); overlay = null; document.removeEventListener('keydown', onKey); if(lastFocus && lastFocus.focus) lastFocus.focus(); }
+  function onKey(e){ if(e.key === 'Escape') close(); }
+
+  function open(tabId){
+    const panel = document.getElementById(tabId); if(!panel) return;
+    const L = lang(), t = TXT[L];
+    lastFocus = document.activeElement;
+    if(overlay) overlay.remove();
+    overlay = el('div', 'stu-overlay');
+    const card = el('div', 'stu-card crs-card'); card.setAttribute('role', 'dialog'); card.setAttribute('aria-modal', 'true');
+    overlay.appendChild(card);
+    overlay.addEventListener('click', e => { if(e.target === overlay) close(); });
+
+    const head = panel.querySelector('.panel-head');
+    const band = el('div', 'crs-head');
+    if(head) band.setAttribute('style', head.getAttribute('style') || '');
+    band.appendChild(el('h2', 'crs-title', head?.querySelector('h3')?.textContent.trim() || tabId));
+    const sub = head?.querySelector('p:not(.panel-meta)'); if(sub) band.appendChild(el('p', 'crs-course', sub.textContent.trim()));
+    card.appendChild(band);
+
+    // Datos de la ficha, con sus mismos iconos
+    const meta = el('ul', 'crs-meta');
+    panel.querySelectorAll('.panel-meta .pm-item').forEach((it, i) => {
+      const li = el('li'); const svg = it.querySelector('svg'); if(svg) li.appendChild(svg.cloneNode(true));
+      const tx = el('span', 'crs-meta-txt');
+      if(t.labels[i]) tx.appendChild(el('span', 'crs-meta-lbl', t.labels[i]));
+      tx.appendChild(el('span', 'crs-meta-val', it.textContent.trim()));
+      li.appendChild(tx); meta.appendChild(li);
+    });
+    card.appendChild(meta);
+
+    // Próximo taller
+    const ss = sessions(panel);
+    const now = new Date();
+    const endOf = s => new Date(s.f.year, s.f.month, s.f.day, s.hr ? s.hr[1].h : 23, s.hr ? s.hr[1].min : 59);
+    const cancelled = s => typeof CANCELLED_DAYS !== 'undefined' && CANCELLED_DAYS[`${s.f.year}-${pad2(s.f.month + 1)}-${pad2(s.f.day)}`];
+    const nextIdx = ss.findIndex(s => endOf(s) >= now && !cancelled(s));
+    const given = nextIdx === -1 ? ss.length : nextIdx;
+    const box = el('div', 'crs-next');
+    if(nextIdx !== -1){
+      const s = ss[nextIdx];
+      const isToday = s.f.year === now.getFullYear() && s.f.month === now.getMonth() && s.f.day === now.getDate();
+      box.appendChild(el('div', 'crs-next-label', t.next + ' · ' + t.progress(nextIdx + 1, ss.length)));
+      const when = el('div', 'crs-next-when');
+      if(isToday) when.appendChild(el('span', 'crs-today', t.today));
+      when.appendChild(el('span', null, fmtFechaLarga(s.f.year, s.f.month, s.f.day, L) + ' · ' + (s.hr ? fmtHora12(s.hr[0].h, s.hr[0].min, L) + ' – ' + fmtHora12(s.hr[1].h, s.hr[1].min, L) : s.hora)));
+      box.appendChild(when);
+      box.appendChild(el('div', 'crs-next-topic', (s.unidad ? s.unidad + ' · ' : '') + s.tema));
+      if(s.desc) box.appendChild(el('div', 'crs-next-desc', s.desc));
+    } else {
+      box.appendChild(el('div', 'crs-next-label', t.last));
+      box.appendChild(el('div', 'crs-next-desc', t.none));
+    }
+    card.appendChild(box);
+
+    // Avance
+    const prog = el('div', 'crs-progress');
+    const bar = el('div', 'crs-bar'); const fill = el('span'); fill.style.width = (ss.length ? Math.round(given / ss.length * 100) : 0) + '%';
+    bar.appendChild(fill); prog.appendChild(bar); prog.appendChild(el('span', 'crs-progress-txt', t.done(given, ss.length)));
+    card.appendChild(prog);
+
+    const actions = el('div', 'stu-actions');
+    const all = el('button', 'stu-btn', t.all); all.type = 'button';
+    all.addEventListener('click', () => {
+      close();
+      const g = document.getElementById('grados'); if(g) g.scrollIntoView({behavior: 'smooth', block: 'start'});
+      setTimeout(() => { if(typeof mostrarSalonPorId === 'function') mostrarSalonPorId(tabId, {scroll: true}); }, 300);
+    });
+    actions.appendChild(all);
+    const stu = panel.querySelector('.pm-students');
+    if(stu && document.documentElement.classList.contains('is-auth')){
+      const b = el('button', 'stu-btn stu-btn-alt', t.students); b.type = 'button';
+      b.addEventListener('click', () => { close(); stu.click(); });
+      actions.appendChild(b);
+    }
+    const cl = el('button', 'stu-btn stu-btn-alt', t.close); cl.type = 'button'; cl.addEventListener('click', close);
+    actions.appendChild(cl);
+    card.appendChild(actions);
+
+    document.body.appendChild(overlay);
+    document.addEventListener('keydown', onKey);
+    cl.focus();
+  }
+
+  const tabOf = cell => {
+    const chip = cell.querySelector('.wk-rot-chip'); if(!chip) return null;
+    const c = [...chip.classList].find(x => x.startsWith('c-s-'));
+    return c ? 'tab-s-' + c.slice(4) : null;
+  };
+  function mark(){
+    document.querySelectorAll('.weekly-table .wk-rotation').forEach(cell => {
+      if(cell.dataset.crs) return;
+      const id = tabOf(cell); if(!id || !document.getElementById(id)) return;
+      cell.dataset.crs = id; cell.classList.add('crs-link'); cell.tabIndex = 0; cell.setAttribute('role', 'button');
+    });
+  }
+  document.addEventListener('click', e => { const c = e.target.closest && e.target.closest('.wk-rotation.crs-link'); if(c) open(c.dataset.crs); });
+  document.addEventListener('keydown', e => {
+    if((e.key === 'Enter' || e.key === ' ') && e.target.classList && e.target.classList.contains('crs-link')){ e.preventDefault(); open(e.target.dataset.crs); }
+  });
+  mark();
+})();
+
 /* ---------- 00b · Idioma ES / EN ---------- */
 (function(){
   const btn = document.getElementById('lang-toggle');
