@@ -1028,15 +1028,36 @@ html:has(.stu-overlay), html:has(.stu-overlay) body{overflow:hidden; overscroll-
 .stu-card{max-height:calc(100dvh - 40px); overscroll-behavior:contain;}
 .stu-scroll{overscroll-behavior:contain; -webkit-overflow-scrolling:touch;}
 
-/* Teléfonos de los maestros (sesión iniciada + lista abierta): número para llamar, o nombre en rojo si falta */
+/* Ficha de contacto del maestro (sesión iniciada): nombres tocables; en rojo si falta el teléfono */
 :root{--miss:#c62828;}
 :root[data-theme="dark"]{--miss:#ff8a80;}
 @media (prefers-color-scheme: dark){ :root:not([data-theme="light"]):not([data-theme="dark"]){--miss:#ff8a80;} }
-.pm-tel-link{margin-left:6px; padding:1px 8px; border-radius:999px; border:1px solid var(--line); color:var(--teal-deep); font-size:.85em; text-decoration:none; white-space:nowrap;}
-.pm-tel-link::before{content:'☎ ';}
-.pm-tel-link:hover, .pm-tel-link:focus-visible{border-color:var(--teal); color:var(--teal);}
+.panel-meta .pm-item.pm-teacher{cursor:pointer; text-decoration:underline dotted; text-underline-offset:3px;}
+.panel-meta .pm-item.pm-teacher:hover, .panel-meta .pm-item.pm-teacher:focus-visible{text-decoration-style:solid; outline:none;}
 .panel-meta .pm-item.pm-nophone{color:var(--miss); font-weight:600;}
-.crs-tel{display:inline-block; margin-top:3px; color:var(--teal-deep); font-size:.88rem; text-decoration:none; font-weight:600;}
-.crs-tel::before{content:'☎ ';}
-.crs-tel:hover{text-decoration:underline;}
+.crs-meta-val.crs-teacher{cursor:pointer; text-decoration:underline dotted; text-underline-offset:3px;}
+.crs-meta-val.crs-teacher:hover, .crs-meta-val.crs-teacher:focus-visible{color:var(--teal); outline:none;}
 .crs-meta-val.crs-nophone{color:var(--miss);}
+.tch-card{overflow-y:auto;}
+.tch-contact{display:flex; flex-direction:column; gap:10px; margin:4px 0 10px; padding:12px 14px; border:1px solid var(--line); border-radius:12px; background:var(--paper);}
+.tch-lbl{font-family:'IBM Plex Mono',monospace; font-size:.7rem; text-transform:uppercase; letter-spacing:.05em; color:var(--ink-soft);}
+.tch-val{font-size:1.08rem; font-weight:600; color:var(--ink); margin:2px 0 6px;}
+.tch-mail{font-size:.98rem; word-break:break-all;}
+.tch-val.tch-miss{color:var(--miss); font-size:.9rem; font-weight:600;}
+.tch-acts{display:flex; flex-wrap:wrap; gap:6px;}
+.tch-act{display:inline-flex; align-items:center; padding:5px 12px; border-radius:999px; border:1.5px solid var(--line); background:none; color:var(--teal-deep); font-size:.82rem; font-weight:600; text-decoration:none; cursor:pointer; font-family:inherit;}
+.tch-act:first-child{background:var(--teal-btn); border-color:var(--teal-btn); color:#fff;}
+.tch-act:hover{border-color:var(--teal);}
+.tch-act:first-child:hover{background:var(--teal-btn-hover);}
+.tch-now{margin:0 0 10px; font-size:.88rem; color:var(--ink);}
+.tch-now-badge{display:inline-block; padding:1px 8px; border-radius:999px; background:var(--mango); color:#3a2606; font-size:.68rem; font-weight:700; letter-spacing:.06em; text-transform:uppercase; margin-right:2px;}
+.tch-h{font-family:'IBM Plex Mono',monospace; font-size:.72rem; text-transform:uppercase; letter-spacing:.05em; color:var(--ink-soft); margin:4px 0 6px; font-weight:600;}
+.tch-groups{list-style:none; margin:0 0 10px; padding:0; display:flex; flex-direction:column; gap:6px;}
+.tch-group{width:100%; text-align:left; display:flex; flex-direction:column; gap:1px; padding:8px 12px; border:1px solid var(--line); border-radius:10px; background:none; color:var(--ink); cursor:pointer; font-family:inherit; font-size:.84rem;}
+.tch-group:hover, .tch-group:focus-visible{border-color:var(--teal); outline:none;}
+.tch-group strong{color:var(--teal-deep); font-size:.92rem;}
+.tch-g-role, .tch-g-when, .tch-g-next{color:var(--ink-soft);}
+.tch-sched{margin:0 0 6px;}
+.tch-sched summary{cursor:pointer; font-size:.86rem; font-weight:600; color:var(--teal-deep); margin-bottom:6px;}
+.tch-sched .stu-table td{padding:5px 10px;}
+.tch-sched tr.tch-cur td{background:color-mix(in srgb, var(--mango) 18%, transparent); font-weight:600;}

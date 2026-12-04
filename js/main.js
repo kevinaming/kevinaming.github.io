@@ -127,7 +127,6 @@ function parseHoraRango(text){
 }
 
 function pad2(n){ return String(n).padStart(2,'0'); }
-// Texto de un dato de la ficha (.pm-item) sin el teléfono que se le agrega al maestro con sesión iniciada
 // Qué dato es un .pm-item, según su ícono (no según su posición: a algunas fichas les falta la materia)
 function pmItemKind(it){
   const h = it.querySelector('svg')?.innerHTML || '';
@@ -139,7 +138,8 @@ function pmItemKind(it){
   if(h.includes('y="4" width="17" height="12"')) return 'clase';
   return '';
 }
-function pmItemText(it){ return [...it.childNodes].filter(n => !(n.classList && n.classList.contains('pm-tel-link'))).map(n => n.textContent).join('').trim(); }
+// Texto de un dato de la ficha (.pm-item)
+function pmItemText(it){ return it.textContent.trim(); }
 
 function fadeIn(el){
   el.style.opacity = '0';
@@ -1113,17 +1113,17 @@ function sessionItemsHTML(targetSessions, lang, prefix){
     document.addEventListener('keydown', onKey);
     const d = await unlockFromStore();
     if(currentPanel !== panel) return;
-    d ? render(panel) : renderAsk(panel);
+    d ? render(panel) : renderAsk(panelTitle(panel), () => { if(currentPanel === panel) render(panel); });
   }
 
-  function shell(panel){
+  const panelTitle = panel => { const h = panel.querySelector('h2, h3'); return h ? h.textContent.trim() : panel.id.slice(6); };
+  function shell(panelOrTitle){
     if(overlay) overlay.remove();
     overlay = el('div', 'stu-overlay');
     const card = el('div', 'stu-card'); card.setAttribute('role', 'dialog'); card.setAttribute('aria-modal', 'true');
     overlay.appendChild(card);
     overlay.addEventListener('click', e => { if(e.target === overlay) close(); });
-    const head = panel.querySelector('h2, h3');
-    const title = el('h2', 'stu-title', head ? head.textContent.trim() : panel.id.slice(6));
+    const title = el('h2', 'stu-title', typeof panelOrTitle === 'string' ? panelOrTitle : panelTitle(panelOrTitle));
     title.id = 'stu-title'; card.setAttribute('aria-labelledby', 'stu-title');
     card.appendChild(title);
     return card;
@@ -1137,9 +1137,9 @@ function sessionItemsHTML(targetSessions, lang, prefix){
     return meta;
   }
 
-  function renderAsk(panel){
+  function renderAsk(titleText, onDone){
     const t = T();
-    const card = shell(panel);
+    const card = shell(titleText);
     card.appendChild(el('p', 'stu-sub', t.title));
     card.appendChild(el('p', 'stu-empty', t.ask));
     const form = el('form', 'stu-ask');
@@ -1156,7 +1156,7 @@ function sessionItemsHTML(targetSessions, lang, prefix){
       e.preventDefault();
       const pass = inp.value.trim(); if(!pass) return;
       go.disabled = true; msg.textContent = ''; go.textContent = t.wait;
-      try { await unlockWithPassword(pass); if(currentPanel === panel) render(panel); }
+      try { await unlockWithPassword(pass); onDone(); }
       catch(err){ msg.textContent = err.bad ? t.bad : t.fail; go.disabled = false; go.textContent = t.unlock; inp.select(); }
     });
     card.appendChild(form);
@@ -1245,6 +1245,12 @@ function sessionItemsHTML(targetSessions, lang, prefix){
     const it = target.closest('.pm-students'); if(!it) return;
     const panel = it.closest('.tab-panel'); if(panel) open(panel);
   }
+  // Para otros bloques (ficha de contacto del maestro): datos abiertos o pedir la contraseña
+  window.listaPrivada = {
+    get: () => data,
+    unlock: () => unlockFromStore(),
+    ask: (titleText, onDone) => { lastFocus = document.activeElement; currentPanel = null; document.addEventListener('keydown', onKey); renderAsk(titleText, () => { close(); onDone(); }); },
+  };
   window.abrirListaEstudiantes = tabId => {
     if(!document.documentElement.classList.contains('is-auth')) return;
     const panel = document.getElementById(tabId); if(panel) open(panel);
@@ -1256,43 +1262,212 @@ function sessionItemsHTML(targetSessions, lang, prefix){
   window.I18N_RERENDER_HOOKS.push(() => { mark(); });
 })();
 
-/* ---------- 00j · Teléfonos de los maestros (solo con sesión iniciada y la lista abierta) ----------
-   Los teléfonos van dentro de la lista cifrada (data/lista.enc.json, clave "_maestros":
-   { "Nombre como sale en la ficha": "787-000-0000" o null }). Con la lista abierta, junto a cada
-   maestro/a de las fichas sale su número para llamar con un toque; si aún no hay número, el
-   nombre sale en rojo. La tarjeta del horario muestra lo mismo. Al cerrar sesión se quita todo. */
+/* ---------- 00j · Ficha de contacto del maestro (solo con sesión iniciada) ----------
+   Con la sesión iniciada, el nombre de cada maestro/a en las fichas y en la tarjeta del horario
+   abre una ventana con su contacto: teléfono (llamar, mensaje, WhatsApp), correo institucional
+   (de + número de empleado @miescuela.pr), guardar contacto (.vcf), dónde está ahora, sus grupos
+   en los talleres y su horario según la Organización Escolar. Todo eso va dentro de la lista
+   cifrada (claves "_maestros": { nombre: { tel, empleado } } y "_escuela": { nombre: { materia,
+   salon, periodos } }); si aún no se abrió, se pide la contraseña de la lista. Con la lista
+   abierta, los maestros sin teléfono salen en rojo. Al cerrar sesión se quita todo. */
 (function(){
+  const TXT = {
+    es: { phone: 'Teléfono', mail: 'Correo institucional', call: 'Llamar', sms: 'Mensaje', wa: 'WhatsApp', write: 'Escribir', copy: 'Copiar', copied: 'Copiado ✓',
+          vcf: 'Guardar contacto', close: 'Cerrar', noPhone: 'Falta su número de teléfono', noMail: 'Falta su número de empleado (el correo es de + número @miescuela.pr)',
+          now: 'Ahora', nowFree: 'Fuera del horario de clases', groups: 'Sus grupos en los talleres', homeroom: 'Maestro/a de salón hogar', teaches: 'Da la clase',
+          next: 'Próximo taller', noNext: 'Ya se dieron todos los talleres', sched: 'Horario en la escuela (Organización Escolar)', per: 'Período', hour: 'Hora', act: 'Clase o tarea',
+          room: 'Salón', priv: 'Información de contacto del personal. No la compartas.', missing: 'Falta su número de teléfono' },
+    en: { phone: 'Phone', mail: 'School email', call: 'Call', sms: 'Text', wa: 'WhatsApp', write: 'Write', copy: 'Copy', copied: 'Copied ✓',
+          vcf: 'Save contact', close: 'Close', noPhone: 'Phone number missing', noMail: 'Employee number missing (the email is de + number @miescuela.pr)',
+          now: 'Now', nowFree: 'Outside class hours', groups: 'Their workshop groups', homeroom: 'Homeroom teacher', teaches: 'Teaches the class',
+          next: 'Next workshop', noNext: 'All workshops have been given', sched: 'School schedule (School Organization)', per: 'Period', hour: 'Time', act: 'Class or duty',
+          room: 'Room', priv: 'Staff contact information. Do not share it.', missing: 'Phone number missing' },
+  };
+  const lang = () => (typeof i18nGetLang === 'function' && i18nGetLang() === 'en') ? 'en' : 'es';
+  const T = () => TXT[lang()];
   const norm = s => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
-  const missingText = () => (typeof i18nGetLang === 'function' && i18nGetLang() === 'en') ? 'Phone number missing' : 'Falta su número de teléfono';
-  function undo(){
-    document.querySelectorAll('.pm-tel-link').forEach(a => a.remove());
-    document.querySelectorAll('.pm-teacher').forEach(it => { it.classList.remove('pm-teacher', 'pm-nophone'); delete it.dataset.tel; it.removeAttribute('title'); });
+  const isAuth = () => document.documentElement.classList.contains('is-auth');
+  const CODES = { ESPA: 'Español', MATE: 'Matemáticas', CIEN: 'Ciencias', ESSO: 'Estudios Sociales', INGL: 'Inglés', 'INGLÉS': 'Inglés', EDFI: 'Educación Física',
+                  BA: 'Bellas Artes', DANZ: 'Danza', SALUD: 'Salud', ALM: 'Almuerzo', TADO: 'Tareas administrativas', TEATRO: 'Teatro', 'Integr. Curr.': 'Integración Curricular' };
+  const expand = txt => String(txt || '').split(' ').map(w => CODES[w] || w).join(' ').replace(/Integr\. Curr\./g, 'Integración Curricular');
+  function el(tag, cls, text){ const e = document.createElement(tag); if(cls) e.className = cls; if(text != null) e.textContent = text; return e; }
+
+  function lookup(name){
+    const d = window.listaPrivada && window.listaPrivada.get(); if(!d) return null;
+    const find = obj => { if(!obj) return null; const k = Object.keys(obj).find(n => norm(n) === norm(name)); return k ? obj[k] : null; };
+    const c = find(d._maestros);
+    const contact = typeof c === 'string' ? { tel: c } : (c || {});
+    return { tel: contact.tel || null, empleado: contact.empleado || null, escuela: find(d._escuela) };
   }
-  function apply(phones){
-    undo();
-    if(!phones || typeof phones !== 'object') return;
-    const map = {}; Object.keys(phones).forEach(n => { map[norm(n)] = phones[n]; });
-    document.querySelectorAll('.tab-panel[id^="tab-s-"] .panel-meta').forEach(meta => {
-      meta.querySelectorAll('.pm-item').forEach(it => {
-        const kind = pmItemKind(it); if(kind !== 'hogar' && kind !== 'clase') return;
-        const name = pmItemText(it); if(!name || /^vacante$/i.test(name)) return;
-        const tel = map[norm(name)];
-        it.classList.add('pm-teacher');
-        if(tel){
-          it.dataset.tel = tel;
-          const a = document.createElement('a'); a.className = 'pm-tel-link'; a.href = 'tel:+1' + tel.replace(/\D/g, ''); a.textContent = tel;
-          a.setAttribute('aria-label', (typeof i18nGetLang === 'function' && i18nGetLang() === 'en' ? 'Call ' : 'Llamar a ') + name);
-          it.appendChild(a);
-        } else {
-          it.classList.add('pm-nophone'); it.title = missingText();
-        }
-      });
+
+  // Nombres de maestros en las fichas: tocables con sesión; en rojo si falta el teléfono (con la lista abierta)
+  function teacherItems(){ return [...document.querySelectorAll('.tab-panel[id^="tab-s-"] .panel-meta .pm-item')].filter(it => { const k = pmItemKind(it); return (k === 'hogar' || k === 'clase') && !/^vacante$/i.test(pmItemText(it)); }); }
+  function undo(){
+    document.querySelectorAll('.pm-teacher').forEach(it => { it.classList.remove('pm-teacher', 'pm-nophone'); it.removeAttribute('role'); it.removeAttribute('tabindex'); it.removeAttribute('title'); });
+  }
+  function apply(){
+    undo(); if(!isAuth()) return;
+    const unlocked = !!(window.listaPrivada && window.listaPrivada.get());
+    teacherItems().forEach(it => {
+      it.classList.add('pm-teacher'); it.setAttribute('role', 'button'); it.tabIndex = 0;
+      const info = unlocked ? lookup(pmItemText(it)) : null;
+      if(unlocked && !(info && info.tel)){ it.classList.add('pm-nophone'); it.title = T().missing; }
     });
   }
-  let last = null;
-  window.addEventListener('lista-unlocked', e => { last = e.detail && e.detail._maestros; apply(last); });
-  window.addEventListener('auth-logout', () => { last = null; undo(); });
-  window.I18N_RERENDER_HOOKS.push(() => { if(last) apply(last); });
+  window.addEventListener('lista-unlocked', apply);
+  window.addEventListener('auth-logout', () => { undo(); close(); });
+  new MutationObserver(apply).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+  window.I18N_RERENDER_HOOKS.push(apply);
+  apply();
+
+  // Grupos de los talleres en los que aparece el maestro/a, leídos de las fichas
+  function groupsOf(name){
+    const out = [];
+    document.querySelectorAll('.tab-panel[id^="tab-s-"]').forEach(panel => {
+      const items = [...panel.querySelectorAll('.panel-meta .pm-item')];
+      const roles = items.filter(it => { const k = pmItemKind(it); return (k === 'hogar' || k === 'clase') && norm(pmItemText(it)) === norm(name); }).map(pmItemKind);
+      if(!roles.length) return;
+      const get = k => { const it = items.find(i => pmItemKind(i) === k); return it ? pmItemText(it) : ''; };
+      const now = new Date();
+      let next = null;
+      panel.querySelectorAll('.grade-table tbody tr').forEach(r => {
+        if(next) return;
+        const fc = r.querySelector('.col-fecha'); const f = fc && parseFecha(fc.firstChild ? fc.firstChild.textContent : fc.textContent);
+        const hr = parseHoraRango(r.querySelector('.col-hora')?.textContent || ''); if(!f) return;
+        const end = new Date(f.year, f.month, f.day, hr ? hr[1].h : 23, hr ? hr[1].min : 59);
+        if(end >= now && !CANCELLED_DAYS[`${f.year}-${pad2(f.month + 1)}-${pad2(f.day)}`]) next = f;
+      });
+      out.push({ tabId: panel.id, title: panel.querySelector('.panel-head h3')?.textContent.trim() || panel.id, roles, cuando: get('fecha'), salon: get('salon'), materia: get('materia'), next });
+    });
+    return out;
+  }
+
+  // Período en que está ahora, según su horario de la Organización Escolar
+  function toMin(h){ const m = String(h).match(/(\d{1,2}):(\d{2})/); if(!m) return null; let x = +m[1]; if(x < 7) x += 12; return x * 60 + +m[2]; }
+  function currentPeriod(periodos){
+    const now = new Date(); const wd = now.getDay(); if(wd < 1 || wd > 5) return null;
+    const m = now.getHours() * 60 + now.getMinutes();
+    return (periodos || []).find(p => { if(!p.hora) return false; const [a, b] = p.hora.split('-').map(toMin); return a != null && b != null && m >= a && m < b; }) || null;
+  }
+
+  function vcard(name, info){
+    const esc = v => String(v).replace(/([,;\\])/g, '\\$1');
+    const parts = name.split(' ');
+    const lines = ['BEGIN:VCARD', 'VERSION:3.0', `FN:${esc(name)}`, `N:${esc(parts.slice(1).join(' '))};${esc(parts[0])};;;`, 'ORG:Escuela Arianys Nicole Rosa Luquis'];
+    if(info.escuela && info.escuela.materia) lines.push(`TITLE:${esc(expand(info.escuela.materia))}`);
+    if(info.tel) lines.push(`TEL;TYPE=CELL:+1${info.tel.replace(/\D/g, '')}`);
+    if(info.empleado) lines.push(`EMAIL;TYPE=WORK:de${info.empleado}@miescuela.pr`);
+    lines.push('END:VCARD');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([lines.join('\r\n') + '\r\n'], { type: 'text/vcard' }));
+    a.download = name.replace(/[^\p{L}\p{N} .-]/gu, '').trim() + '.vcf';
+    document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  }
+
+  let overlay = null, lastFocus = null;
+  function close(){ if(!overlay) return; overlay.remove(); overlay = null; document.removeEventListener('keydown', onKey); if(lastFocus && lastFocus.focus) lastFocus.focus(); }
+  function onKey(e){ if(e.key === 'Escape') close(); }
+
+  async function openContact(name){
+    if(!isAuth() || !window.listaPrivada) return;
+    lastFocus = document.activeElement;
+    if(!window.listaPrivada.get()) await window.listaPrivada.unlock();
+    if(!window.listaPrivada.get()){ window.listaPrivada.ask(name, () => render(name)); return; }
+    render(name);
+  }
+  window.abrirContactoMaestro = openContact;
+
+  function render(name){
+    const t = T(), L = lang();
+    const info = lookup(name) || {};
+    const esc = info.escuela || {};
+    if(overlay) overlay.remove();
+    overlay = el('div', 'stu-overlay');
+    const card = el('div', 'stu-card tch-card'); card.setAttribute('role', 'dialog'); card.setAttribute('aria-modal', 'true'); card.setAttribute('aria-labelledby', 'tch-title');
+    overlay.appendChild(card);
+    overlay.addEventListener('click', e => { if(e.target === overlay) close(); });
+
+    const h = el('h2', 'stu-title', name); h.id = 'tch-title'; card.appendChild(h);
+    const sub = [esc.materia ? expand(esc.materia) : '', esc.salon ? t.room + ' ' + esc.salon : ''].filter(Boolean).join(' · ');
+    if(sub) card.appendChild(el('p', 'stu-sub', sub));
+    const msg = el('p', 'stu-msg'); msg.setAttribute('role', 'status');
+    const copyBtn = (txt) => { const b = el('button', 'tch-act', t.copy); b.type = 'button'; b.addEventListener('click', () => { if(navigator.clipboard) navigator.clipboard.writeText(txt).then(() => { msg.textContent = t.copied + ' ' + txt; }); }); return b; };
+    const link = (txt, href, ext) => { const a = el('a', 'tch-act', txt); a.href = href; if(ext){ a.target = '_blank'; a.rel = 'noopener'; } return a; };
+
+    // Contacto
+    const box = el('div', 'tch-contact');
+    const rowP = el('div', 'tch-row'); rowP.appendChild(el('div', 'tch-lbl', t.phone));
+    if(info.tel){
+      const digits = info.tel.replace(/\D/g, '');
+      rowP.appendChild(el('div', 'tch-val', info.tel));
+      const acts = el('div', 'tch-acts');
+      acts.append(link('☎ ' + t.call, 'tel:+1' + digits), link(t.sms, 'sms:+1' + digits), link(t.wa, 'https://wa.me/1' + digits, true), copyBtn(info.tel));
+      rowP.appendChild(acts);
+    } else rowP.appendChild(el('div', 'tch-val tch-miss', t.noPhone));
+    box.appendChild(rowP);
+    const rowM = el('div', 'tch-row'); rowM.appendChild(el('div', 'tch-lbl', t.mail));
+    if(info.empleado){
+      const mail = `de${info.empleado}@miescuela.pr`;
+      rowM.appendChild(el('div', 'tch-val tch-mail', mail));
+      const acts = el('div', 'tch-acts'); acts.append(link('✉ ' + t.write, 'mailto:' + mail), copyBtn(mail)); rowM.appendChild(acts);
+    } else rowM.appendChild(el('div', 'tch-val tch-miss', t.noMail));
+    box.appendChild(rowM);
+    card.appendChild(box);
+
+    // Ahora
+    if(esc.periodos && esc.periodos.length){
+      const cur = currentPeriod(esc.periodos);
+      const now = el('p', 'tch-now');
+      now.appendChild(el('span', 'tch-now-badge', t.now));
+      now.appendChild(document.createTextNode(cur ? ` ${t.per} ${cur.p} (${cur.hora}): ${expand(cur.act)}` : ' ' + t.nowFree));
+      card.appendChild(now);
+    }
+
+    // Grupos en los talleres
+    const gs = groupsOf(name);
+    if(gs.length){
+      card.appendChild(el('h3', 'tch-h', t.groups));
+      const ul = el('ul', 'tch-groups');
+      gs.forEach(g => {
+        const li = el('li'); const b = el('button', 'tch-group', null); b.type = 'button';
+        b.appendChild(el('strong', null, g.title));
+        const role = g.roles.map(r => r === 'hogar' ? t.homeroom : t.teaches + (g.materia ? ' (' + g.materia + ')' : '')).join(' · ');
+        b.appendChild(el('span', 'tch-g-role', role));
+        b.appendChild(el('span', 'tch-g-when', [g.cuando, g.salon].filter(Boolean).join(' · ')));
+        b.appendChild(el('span', 'tch-g-next', g.next ? t.next + ': ' + fmtFechaLarga(g.next.year, g.next.month, g.next.day, L) : t.noNext));
+        b.addEventListener('click', () => {
+          close();
+          const sec = document.getElementById('grados'); if(sec) sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          setTimeout(() => { if(typeof mostrarSalonPorId === 'function') mostrarSalonPorId(g.tabId, { scroll: true }); }, 300);
+        });
+        li.appendChild(b); ul.appendChild(li);
+      });
+      card.appendChild(ul);
+    }
+
+    // Horario de la escuela
+    if(esc.periodos && esc.periodos.length){
+      const det = el('details', 'tch-sched'); det.appendChild(el('summary', null, t.sched));
+      const tb = el('table', 'stu-table'); const hr = el('tr'); [t.per, t.hour, t.act].forEach(x => hr.appendChild(el('th', null, x)));
+      const th = el('thead'); th.appendChild(hr); tb.appendChild(th);
+      const body = el('tbody'); const cur = currentPeriod(esc.periodos);
+      esc.periodos.forEach(p => { const r = el('tr', cur === p ? 'tch-cur' : null); [String(p.p), p.hora || '—', expand(p.act)].forEach(x => r.appendChild(el('td', null, x))); body.appendChild(r); });
+      tb.appendChild(body); det.appendChild(tb); card.appendChild(det);
+    }
+
+    card.appendChild(msg);
+    const bar = el('div', 'stu-actions');
+    if(info.tel || info.empleado){ const v = el('button', 'stu-btn', t.vcf); v.type = 'button'; v.addEventListener('click', () => vcard(name, info)); bar.appendChild(v); }
+    const cl = el('button', 'stu-btn stu-btn-alt', t.close); cl.type = 'button'; cl.addEventListener('click', close); bar.appendChild(cl);
+    card.appendChild(bar);
+    card.appendChild(el('p', 'stu-priv', t.priv));
+    document.body.appendChild(overlay);
+    document.addEventListener('keydown', onKey);
+    cl.focus();
+  }
+
+  document.addEventListener('click', e => { const it = e.target.closest && e.target.closest('.pm-teacher'); if(it) openContact(pmItemText(it)); });
+  document.addEventListener('keydown', e => { if((e.key === 'Enter' || e.key === ' ') && e.target.classList && e.target.classList.contains('pm-teacher')){ e.preventDefault(); openContact(pmItemText(e.target)); } });
 })();
 
 /* ---------- 00i · Tarjeta del curso al tocar un grupo en el horario semanal ----------
@@ -1355,12 +1530,13 @@ function sessionItemsHTML(targetSessions, lang, prefix){
       const lbl = t.labels[pmItemKind(it)]; if(lbl) tx.appendChild(el('span', 'crs-meta-lbl', lbl));
       const val = el('span', 'crs-meta-val', pmItemText(it));
       tx.appendChild(val);
-      if(it.dataset.tel){
-        const a = el('a', 'crs-tel', it.dataset.tel); a.href = 'tel:+1' + it.dataset.tel.replace(/\D/g, '');
-        a.setAttribute('aria-label', (L === 'en' ? 'Call ' : 'Llamar a ') + pmItemText(it));
-        tx.appendChild(a);
-      } else if(it.classList.contains('pm-nophone')){
-        val.classList.add('crs-nophone'); val.title = it.title;
+      if(it.classList.contains('pm-teacher')){
+        val.classList.add('crs-teacher'); val.setAttribute('role', 'button'); val.tabIndex = 0;
+        if(it.classList.contains('pm-nophone')){ val.classList.add('crs-nophone'); val.title = it.title; }
+        const name = pmItemText(it);
+        const go = () => { close(); window.abrirContactoMaestro(name); };
+        val.addEventListener('click', go);
+        val.addEventListener('keydown', e => { if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); go(); } });
       }
       li.appendChild(tx); meta.appendChild(li);
       if(auth && it.classList.contains('pm-students')){
