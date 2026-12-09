@@ -119,7 +119,7 @@ a{color:var(--teal);}
 
 /* ---------- NAV ----------
    Barra delgada al estilo de Apple: marca a la izquierda, enlaces centrados y los íconos
-   a la derecha. Las herramientas privadas viven en «Mi espacio», un panel desplegable;
+   a la derecha. Las herramientas privadas viven en «Herramientas», un panel desplegable;
    en pantallas angostas todo pasa al botón de menú (☰). */
 .topnav{
   position:sticky; top:0; z-index:50;
@@ -141,9 +141,7 @@ a{color:var(--teal);}
 .topnav nav a.active::after, .topnav nav .nav-space[aria-expanded="true"]::after{
   content:''; position:absolute; left:2px; right:2px; bottom:2px; height:2px; border-radius:2px; background:var(--teal);
 }
-.topnav nav .nav-space{color:var(--teal-deep); font-weight:600; display:inline-flex; align-items:center; gap:5px;}
-.topnav nav .nav-space::before{content:''; width:6px; height:6px; border-right:1.6px solid currentColor; border-bottom:1.6px solid currentColor; transform:rotate(45deg) translateY(-2px); order:2; transition:transform .2s;}
-.topnav nav .nav-space[aria-expanded="true"]::before{transform:rotate(-135deg) translateY(-1px);}
+.topnav nav .nav-space{color:var(--teal-deep); font-weight:600;}
 .topnav nav [hidden]{display:none;}
 .toolbar-buttons{display:flex; align-items:center; justify-content:flex-end; gap:2px; flex:1 1 0; min-width:0;}
 .topnav .toolbar-buttons .theme-toggle, .topnav .toolbar-buttons .lang-toggle, .topnav .toolbar-buttons .auth-toggle, .nav-burger{
@@ -190,9 +188,10 @@ a{color:var(--teal);}
 .nav-mega a span{font-size:.84rem; color:var(--ink-soft);}
 .nav-mega a:hover strong, .nav-mega a:focus-visible strong{color:var(--teal);}
 .nav-mega a:focus-visible{outline:2px solid var(--teal); outline-offset:2px; border-radius:6px;}
-.nav-scrim{position:absolute; left:0; right:0; top:100%; height:100vh; z-index:1; background:rgba(15,20,24,.32); -webkit-backdrop-filter:blur(5px); backdrop-filter:blur(5px);}
+.nav-scrim{position:fixed; inset:0; z-index:49; background:rgba(15,20,24,.38); -webkit-backdrop-filter:blur(12px) saturate(120%); backdrop-filter:blur(12px) saturate(120%); animation:navScrim .2s ease-out;}
+@keyframes navScrim{from{opacity:0;} to{opacity:1;}}
 @keyframes navMega{from{opacity:0; transform:translateY(-6px);} to{opacity:1; transform:none;}}
-@media (prefers-reduced-motion: reduce){ .nav-mega{animation:none;} .nav-burger path{transition:none;} }
+@media (prefers-reduced-motion: reduce){ .nav-mega, .nav-scrim{animation:none;} .nav-burger path{transition:none;} }
 @media (max-width:1080px){
   .topnav .brand-full{display:none;}
   .topnav .brand-short{display:inline;}

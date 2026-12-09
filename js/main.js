@@ -6,8 +6,8 @@ window.I18N_RERENDER_HOOKS = [];
   if(el) el.textContent = new Date().getFullYear();
 })();
 
-/* ---------- 00a1 · Menú desplegable (Mi espacio) y botón de menú en pantallas angostas ----------
-   Un solo panel (#nav-mega): en escritorio lo abre «Mi espacio» (al pasar el mouse o con clic) y
+/* ---------- 00a1 · Menú desplegable (Herramientas) y botón de menú en pantallas angostas ----------
+   Un solo panel (#nav-mega): en escritorio lo abre «Herramientas» (al pasar el mouse o con clic) y
    muestra las herramientas privadas; en celular lo abre ☰ y muestra todo el menú. Se cierra con
    Esc, clic fuera, al elegir un enlace o al cerrar sesión. */
 (function(){
@@ -24,7 +24,7 @@ window.I18N_RERENDER_HOOKS = [];
   const toggle = () => setOpen(panel.hidden);
   if(space) space.addEventListener('click', toggle);
   if(burger) burger.addEventListener('click', toggle);
-  // Escritorio con mouse: abre al pasar sobre «Mi espacio» y cierra al salir de la barra
+  // Escritorio con mouse: abre al pasar sobre «Herramientas» y cierra al salir de la barra
   if(window.matchMedia('(hover:hover)').matches){
     if(space) space.addEventListener('mouseenter', () => { if(!isMobile()){ clearTimeout(timer); setOpen(true); } });
     bar.addEventListener('mouseleave', () => { if(!isMobile() && !panel.hidden){ timer = setTimeout(() => setOpen(false), 180); } });
