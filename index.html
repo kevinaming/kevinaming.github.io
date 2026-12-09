@@ -69,18 +69,15 @@
   </div>
 </div>
 
-<div class="topnav">
+<div class="topnav" id="topnav">
   <div class="wrap">
-    <a class="brand" href="/" data-i18n="nav.brand">Alfabetización Digital · ANRL</a>
-    <nav>
+    <a class="brand" href="/"><span class="brand-full" data-i18n="nav.brand">Alfabetización Digital · ANRL</span><span class="brand-short" aria-hidden="true">ANRL</span></a>
+    <nav id="main-nav">
       <a href="#metodologia" data-i18n="nav.metodologia">Metodología</a>
       <a href="#horario" data-i18n="nav.horario">Horario</a>
       <a href="#grados" data-i18n="nav.grados">Buscar taller</a>
       <a href="#almanaque" data-i18n="nav.almanaque">Almanaque</a>
-      <a href="schedule.html" class="nav-auth" data-auth-only hidden data-i18n="nav.mihorario">Mi horario</a>
-      <a href="#maestros-directorio" id="nav-maestros" class="nav-auth" data-auth-only hidden data-i18n="nav.maestros">Maestros</a>
-      <a href="groups.html" class="nav-auth" data-auth-only hidden data-i18n="nav.grupos">Grupos</a>
-      <a href="builder.html" class="nav-auth" data-auth-only hidden data-i18n="nav.constructor">Constructor</a>
+      <button type="button" id="nav-space" class="nav-space" data-auth-only hidden aria-expanded="false" aria-controls="nav-mega" data-i18n="nav.espacio">Mi espacio</button>
     </nav>
     <div class="toolbar-buttons">
       <button type="button" id="auth-toggle" class="auth-toggle" aria-pressed="false" aria-label="Iniciar sesión" title="Iniciar sesión">
@@ -92,8 +89,30 @@
         <svg class="icon-sun" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4.2" fill="currentColor"/><g stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 2.5v2.4"/><path d="M12 19.1v2.4"/><path d="M4.2 4.2l1.7 1.7"/><path d="M18.1 18.1l1.7 1.7"/><path d="M2.5 12h2.4"/><path d="M19.1 12h2.4"/><path d="M4.2 19.8l1.7-1.7"/><path d="M18.1 5.9l1.7-1.7"/></g></svg>
         <svg class="icon-moon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20.2 14.8A8.6 8.6 0 1 1 9.2 3.8a7 7 0 0 0 11 11z" fill="currentColor"/></svg>
       </button>
+      <button type="button" id="nav-burger" class="nav-burger" aria-expanded="false" aria-controls="nav-mega" aria-label="Menú" title="Menú">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="b-top" d="M4 8.5h16" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" fill="none"/><path class="b-bot" d="M4 15.5h16" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" fill="none"/></svg>
+      </button>
     </div>
   </div>
+  <div class="nav-mega" id="nav-mega" hidden>
+    <div class="wrap nav-mega-inner">
+      <div class="nav-mega-public">
+        <p class="nav-mega-h" data-i18n="nav.explorar">Explorar</p>
+        <a href="#metodologia" data-i18n="nav.metodologia">Metodología</a>
+        <a href="#horario" data-i18n="nav.horario">Horario</a>
+        <a href="#grados" data-i18n="nav.grados">Buscar taller</a>
+        <a href="#almanaque" data-i18n="nav.almanaque">Almanaque</a>
+      </div>
+      <div class="nav-mega-private" data-auth-only hidden>
+        <p class="nav-mega-h" data-i18n="nav.espacio">Mi espacio</p>
+        <a href="schedule.html"><strong data-i18n="nav.mihorario">Mi horario</strong><span data-i18n="nav.d.mihorario">Tus talleres de la semana</span></a>
+        <a href="#maestros-directorio" id="nav-maestros"><strong data-i18n="nav.maestros">Maestros</strong><span data-i18n="nav.d.maestros">Directorio con teléfonos</span></a>
+        <a href="groups.html"><strong data-i18n="nav.grupos">Grupos</strong><span data-i18n="nav.d.grupos">Grupos y sus listas</span></a>
+        <a href="builder.html"><strong data-i18n="nav.constructor">Constructor</strong><span data-i18n="nav.d.constructor">Arma y ajusta el horario</span></a>
+      </div>
+    </div>
+  </div>
+  <div class="nav-scrim" id="nav-scrim" hidden></div>
 </div>
 
 <header class="hero" id="portada">

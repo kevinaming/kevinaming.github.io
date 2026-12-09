@@ -117,15 +117,41 @@ h1,h2,h3,h4{
 a{color:var(--teal);}
 .wrap{max-width:1120px; margin:0 auto; padding:0 24px;}
 
-/* ---------- NAV ---------- */
+/* ---------- NAV ----------
+   Barra delgada al estilo de Apple: marca a la izquierda, enlaces centrados y los íconos
+   a la derecha. Las herramientas privadas viven en «Mi espacio», un panel desplegable;
+   en pantallas angostas todo pasa al botón de menú (☰). */
 .topnav{
   position:sticky; top:0; z-index:50;
   background:var(--nav-bg);
-  backdrop-filter:blur(6px);
+  -webkit-backdrop-filter:saturate(180%) blur(14px); backdrop-filter:saturate(180%) blur(14px);
   border-bottom:1px solid var(--line);
 }
-.topnav .wrap{display:flex; align-items:center; gap:32px; padding:12px 24px; overflow-x:auto;}
-.toolbar-buttons{display:flex; align-items:center; gap:8px; margin-left:auto; flex:none;}
+.topnav .wrap{display:flex; align-items:center; gap:16px; padding:8px 24px; min-height:52px;}
+.topnav .brand{flex:1 1 0; min-width:0; font-family:'Fraunces',serif; font-weight:600; color:var(--teal-deep); white-space:nowrap; font-size:1.02rem; text-decoration:none; transition:.15s;}
+.topnav .brand:hover{color:var(--teal);}
+.topnav .brand-short{display:none; font-family:'IBM Plex Mono',monospace; font-size:.95rem; letter-spacing:.06em;}
+.topnav nav{display:flex; align-items:center; justify-content:center; gap:clamp(18px,2.6vw,40px); flex:0 0 auto;}
+.topnav nav a, .topnav nav .nav-space{
+  position:relative; color:var(--ink-soft); text-decoration:none; font-size:.86rem; font-weight:500; letter-spacing:.005em;
+  white-space:nowrap; padding:8px 2px; background:none; border:none; cursor:pointer; font-family:inherit; transition:color .15s;
+}
+.topnav nav a:hover, .topnav nav .nav-space:hover{color:var(--ink);}
+.topnav nav a.active{color:var(--ink); font-weight:600;}
+.topnav nav a.active::after, .topnav nav .nav-space[aria-expanded="true"]::after{
+  content:''; position:absolute; left:2px; right:2px; bottom:2px; height:2px; border-radius:2px; background:var(--teal);
+}
+.topnav nav .nav-space{color:var(--teal-deep); font-weight:600; display:inline-flex; align-items:center; gap:5px;}
+.topnav nav .nav-space::before{content:''; width:6px; height:6px; border-right:1.6px solid currentColor; border-bottom:1.6px solid currentColor; transform:rotate(45deg) translateY(-2px); order:2; transition:transform .2s;}
+.topnav nav .nav-space[aria-expanded="true"]::before{transform:rotate(-135deg) translateY(-1px);}
+.topnav nav [hidden]{display:none;}
+.toolbar-buttons{display:flex; align-items:center; justify-content:flex-end; gap:2px; flex:1 1 0; min-width:0;}
+.topnav .toolbar-buttons .theme-toggle, .topnav .toolbar-buttons .lang-toggle, .topnav .toolbar-buttons .auth-toggle, .nav-burger{
+  border-color:transparent; background:none; width:36px; height:36px; min-width:36px; padding:0;
+}
+.topnav .toolbar-buttons .lang-toggle{padding:0 4px;}
+.topnav .toolbar-buttons .theme-toggle:hover, .topnav .toolbar-buttons .lang-toggle:hover, .topnav .toolbar-buttons .auth-toggle:hover, .nav-burger:hover{background:var(--paper-alt); border-color:transparent;}
+.topnav .toolbar-buttons .auth-toggle.is-on{background:rgba(31,111,120,.12); border-color:transparent;}
 .theme-toggle{
   display:inline-flex; align-items:center; justify-content:center;
   width:34px; height:34px; border-radius:999px; border:1px solid var(--line);
@@ -145,20 +171,48 @@ a{color:var(--teal);}
   letter-spacing:.03em; transition:.15s;
 }
 .lang-toggle:hover{border-color:var(--teal); color:var(--teal-deep);}
-.topnav .brand{font-family:'Fraunces',serif; font-weight:600; color:var(--teal-deep); white-space:nowrap; font-size:1.05rem; text-decoration:none; transition:.15s;}
-.topnav .brand:hover{color:var(--teal);}
-.topnav nav{
-  display:flex; gap:clamp(8px,1.4vw,24px); flex-wrap:nowrap;
-  flex:0 1 auto; min-width:0; overflow-x:auto; scrollbar-width:none;
+.nav-burger{display:none; align-items:center; justify-content:center; border-radius:999px; border:1px solid transparent; color:var(--ink-soft); cursor:pointer; flex:none;}
+.nav-burger svg{width:20px; height:20px; display:block;}
+.nav-burger path{transform-box:fill-box; transform-origin:center; transition:transform .25s ease;}
+.nav-burger[aria-expanded="true"] .b-top{transform:translateY(3.5px) rotate(45deg);}
+.nav-burger[aria-expanded="true"] .b-bot{transform:translateY(-3.5px) rotate(-45deg);}
+/* Panel desplegable */
+.nav-mega{position:absolute; left:0; right:0; top:100%; z-index:2; background:var(--paper); border-bottom:1px solid var(--line); box-shadow:0 18px 40px rgba(0,0,0,.12); animation:navMega .18s ease-out;}
+.nav-mega[hidden], .nav-scrim[hidden]{display:none;}
+.nav-mega .nav-mega-inner{display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:8px 40px; padding-top:26px; padding-bottom:34px;}
+.nav-mega-h{margin:0 0 10px; font-size:.78rem; color:var(--ink-soft); font-weight:500;}
+.nav-mega-public{display:none;}
+.nav-mega-private{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:4px 28px; align-content:start; grid-column:1 / -1;}
+.nav-mega-private .nav-mega-h{grid-column:1 / -1;}
+.nav-mega-private[hidden]{display:none;}
+.nav-mega a{display:flex; flex-direction:column; gap:2px; padding:10px 0; text-decoration:none; color:var(--ink);}
+.nav-mega a strong{font-family:'Fraunces',serif; font-size:1.5rem; font-weight:600; line-height:1.15; color:var(--ink); transition:color .15s;}
+.nav-mega a span{font-size:.84rem; color:var(--ink-soft);}
+.nav-mega a:hover strong, .nav-mega a:focus-visible strong{color:var(--teal);}
+.nav-mega a:focus-visible{outline:2px solid var(--teal); outline-offset:2px; border-radius:6px;}
+.nav-scrim{position:absolute; left:0; right:0; top:100%; height:100vh; z-index:1; background:rgba(15,20,24,.32); -webkit-backdrop-filter:blur(5px); backdrop-filter:blur(5px);}
+@keyframes navMega{from{opacity:0; transform:translateY(-6px);} to{opacity:1; transform:none;}}
+@media (prefers-reduced-motion: reduce){ .nav-mega{animation:none;} .nav-burger path{transition:none;} }
+@media (max-width:1080px){
+  .topnav .brand-full{display:none;}
+  .topnav .brand-short{display:inline;}
 }
-.topnav nav::-webkit-scrollbar{display:none;}
-.topnav nav a{white-space:nowrap; flex:none;}
-.topnav nav a{
-  color:var(--ink-soft); text-decoration:none; font-size:.92rem; font-weight:500;
-  white-space:nowrap; padding:6px 10px; border-radius:8px; transition:.15s;
+@media (max-width:820px){
+  .topnav .wrap{padding:6px 14px; gap:8px;}
+  .topnav nav{display:none;}
+  .nav-burger{display:inline-flex;}
+  .topnav .brand{flex:1 1 auto;}
+  .toolbar-buttons{flex:0 0 auto;}
+  .nav-mega{max-height:calc(100dvh - 52px); overflow-y:auto; overscroll-behavior:contain;}
+  .nav-mega .nav-mega-inner{grid-template-columns:1fr; gap:6px; padding-top:18px; padding-bottom:28px;}
+  .nav-mega-public{display:block;}
+  .nav-mega-public a{padding:9px 0; border-bottom:1px solid var(--line);}
+  .nav-mega-public a:last-child{border-bottom:none;}
+  .nav-mega-private{grid-template-columns:1fr; margin-top:10px;}
+  .nav-mega a strong{font-size:1.35rem;}
+  html:has(.topnav .nav-mega:not([hidden])), html:has(.topnav .nav-mega:not([hidden])) body{overflow:hidden; overscroll-behavior:none;}
 }
-.topnav nav a:hover{background:var(--paper-alt); color:var(--teal-deep);}
-.topnav nav a.active{background:var(--paper-alt); color:var(--teal-deep); font-weight:700;}
+@media (max-width:380px){ .topnav .wrap{gap:4px;} .topnav .toolbar-buttons .theme-toggle, .topnav .toolbar-buttons .lang-toggle, .topnav .toolbar-buttons .auth-toggle, .nav-burger{width:34px; min-width:34px;} }
 
 /* ---------- HERO / PORTADA ---------- */
 .hero{
@@ -907,8 +961,6 @@ table.grp-table .grp-idx{font-family:'IBM Plex Mono',monospace; font-size:.76rem
 .auth-toggle.is-on{border-color:var(--teal); color:var(--teal-deep); background:rgba(31,111,120,.1);}
 .auth-toggle.is-on .icon-locked{display:none;}
 .auth-toggle.is-on .icon-unlocked{display:block;}
-.topnav nav a.nav-auth{color:var(--teal-deep); font-weight:600;}
-.topnav nav a[hidden]{display:none;}
 .auth-overlay{
   position:fixed; inset:0; z-index:1300;
   display:flex; align-items:center; justify-content:center; padding:24px;

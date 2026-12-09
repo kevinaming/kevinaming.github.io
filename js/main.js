@@ -6,6 +6,39 @@ window.I18N_RERENDER_HOOKS = [];
   if(el) el.textContent = new Date().getFullYear();
 })();
 
+/* ---------- 00a1 · Menú desplegable (Mi espacio) y botón de menú en pantallas angostas ----------
+   Un solo panel (#nav-mega): en escritorio lo abre «Mi espacio» (al pasar el mouse o con clic) y
+   muestra las herramientas privadas; en celular lo abre ☰ y muestra todo el menú. Se cierra con
+   Esc, clic fuera, al elegir un enlace o al cerrar sesión. */
+(function(){
+  const bar = document.getElementById('topnav'), panel = document.getElementById('nav-mega');
+  const space = document.getElementById('nav-space'), burger = document.getElementById('nav-burger'), scrim = document.getElementById('nav-scrim');
+  if(!bar || !panel) return;
+  const isMobile = () => window.matchMedia('(max-width:820px)').matches;
+  let timer = null;
+  function setOpen(open){
+    clearTimeout(timer);
+    panel.hidden = !open; if(scrim) scrim.hidden = !open;
+    [space, burger].forEach(b => b && b.setAttribute('aria-expanded', String(open)));
+  }
+  const toggle = () => setOpen(panel.hidden);
+  if(space) space.addEventListener('click', toggle);
+  if(burger) burger.addEventListener('click', toggle);
+  // Escritorio con mouse: abre al pasar sobre «Mi espacio» y cierra al salir de la barra
+  if(window.matchMedia('(hover:hover)').matches){
+    if(space) space.addEventListener('mouseenter', () => { if(!isMobile()){ clearTimeout(timer); setOpen(true); } });
+    bar.addEventListener('mouseleave', () => { if(!isMobile() && !panel.hidden){ timer = setTimeout(() => setOpen(false), 180); } });
+    bar.addEventListener('mouseenter', () => clearTimeout(timer));
+    document.querySelectorAll('#main-nav a').forEach(a => a.addEventListener('mouseenter', () => { if(!isMobile() && !panel.hidden) setOpen(false); }));
+  }
+  panel.addEventListener('click', e => { if(e.target.closest('a')) setOpen(false); });
+  if(scrim) scrim.addEventListener('click', () => setOpen(false));
+  document.addEventListener('click', e => { if(!panel.hidden && !bar.contains(e.target)) setOpen(false); });
+  document.addEventListener('keydown', e => { if(e.key === 'Escape' && !panel.hidden){ setOpen(false); (isMobile() ? burger : space)?.focus(); } });
+  window.addEventListener('auth-logout', () => setOpen(false));
+  window.matchMedia('(max-width:820px)').addEventListener('change', () => setOpen(false));
+})();
+
 /* ---------- 00a2 · Resaltar sección activa en el menú al hacer scroll ---------- */
 (function(){
   const navLinks = [...document.querySelectorAll('.topnav nav a')];
