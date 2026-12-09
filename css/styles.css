@@ -1061,3 +1061,16 @@ html:has(.stu-overlay), html:has(.stu-overlay) body{overflow:hidden; overscroll-
 .tch-sched summary{cursor:pointer; font-size:.86rem; font-weight:600; color:var(--teal-deep); margin-bottom:6px;}
 .tch-sched .stu-table td{padding:5px 10px;}
 .tch-sched tr.tch-cur td{background:color-mix(in srgb, var(--mango) 18%, transparent); font-weight:600;}
+.dir-scroll{margin-bottom:10px;}
+.dir-list{list-style:none; margin:0; padding:0;}
+.dir-row{display:flex; align-items:center; gap:8px; padding:0 10px 0 0; border-bottom:1px solid var(--line);}
+.dir-row:last-child{border-bottom:none;}
+.dir-row[hidden]{display:none;}
+.dir-main{flex:1; min-width:0; display:flex; flex-direction:column; gap:1px; text-align:left; padding:9px 12px; background:none; border:none; color:var(--ink); cursor:pointer; font-family:inherit; font-size:.84rem;}
+.dir-main:hover, .dir-main:focus-visible{background:var(--paper-alt); outline:none;}
+.dir-main strong{color:var(--teal-deep); font-size:.92rem;}
+.dir-sub{color:var(--ink-soft);}
+.dir-tel{font-weight:600;}
+.dir-tel.tch-miss{color:var(--miss);}
+.dir-call{flex:none; padding:6px 12px; background:var(--teal-btn); border-color:var(--teal-btn); color:#fff;}
+.dir-none{margin:0 0 10px; color:var(--ink-soft); font-size:.88rem;}

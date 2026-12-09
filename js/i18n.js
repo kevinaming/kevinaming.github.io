@@ -14,6 +14,7 @@ const I18N_UI = {
     'nav.grados': 'Buscar taller',
     'nav.almanaque': 'Almanaque',
     'nav.mihorario': 'Mi horario',
+    'nav.maestros': 'Maestros',
     'nav.grupos': 'Grupos',
     'nav.constructor': 'Constructor',
 
@@ -96,6 +97,7 @@ const I18N_UI = {
     'nav.grados': 'Find a workshop',
     'nav.almanaque': 'Calendar',
     'nav.mihorario': 'My schedule',
+    'nav.maestros': 'Teachers',
     'nav.grupos': 'Groups',
     'nav.constructor': 'Builder',
 

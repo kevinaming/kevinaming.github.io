@@ -1276,19 +1276,22 @@ function sessionItemsHTML(targetSessions, lang, prefix){
           vcf: 'Guardar contacto', close: 'Cerrar', noPhone: 'Falta su número de teléfono', noMail: 'Falta su número de empleado (el correo es de + número @miescuela.pr)',
           now: 'Ahora', nowFree: 'Fuera del horario de clases', groups: 'Sus grupos en los talleres', homeroom: 'Maestro/a de salón hogar', teaches: 'Da la clase',
           next: 'Próximo taller', noNext: 'Ya se dieron todos los talleres', sched: 'Horario en la escuela (Organización Escolar)', per: 'Período', hour: 'Hora', act: 'Clase o tarea',
-          room: 'Salón', priv: 'Información de contacto del personal. No la compartas.', missing: 'Falta su número de teléfono' },
+          room: 'Salón', priv: 'Información de contacto del personal. No la compartas.', missing: 'Falta su número de teléfono',
+          dirTitle: 'Directorio de maestros', dirCount: n => n + ' maestros · toca uno para ver su ficha', dirFilter: 'Buscar por nombre o número', dirCopy: 'Copiar lista', dirPrint: 'Imprimir', dirNone: 'Nadie coincide con la búsqueda', dirNoPhone: 'Sin teléfono', dirCol: 'Maestro/a' },
     en: { phone: 'Phone', mail: 'School email', call: 'Call', sms: 'Text', wa: 'WhatsApp', write: 'Write', copy: 'Copy', copied: 'Copied ✓',
           vcf: 'Save contact', close: 'Close', noPhone: 'Phone number missing', noMail: 'Employee number missing (the email is de + number @miescuela.pr)',
           now: 'Now', nowFree: 'Outside class hours', groups: 'Their workshop groups', homeroom: 'Homeroom teacher', teaches: 'Teaches the class',
           next: 'Next workshop', noNext: 'All workshops have been given', sched: 'School schedule (School Organization)', per: 'Period', hour: 'Time', act: 'Class or duty',
-          room: 'Room', priv: 'Staff contact information. Do not share it.', missing: 'Phone number missing' },
+          room: 'Room', priv: 'Staff contact information. Do not share it.', missing: 'Phone number missing',
+          dirTitle: 'Teacher directory', dirCount: n => n + ' teachers · tap one to see their card', dirFilter: 'Search by name or number', dirCopy: 'Copy list', dirPrint: 'Print', dirNone: 'No one matches your search', dirNoPhone: 'No phone', dirCol: 'Teacher' },
   };
   const lang = () => (typeof i18nGetLang === 'function' && i18nGetLang() === 'en') ? 'en' : 'es';
   const T = () => TXT[lang()];
+  let backToDir = false;
   const norm = s => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
   const isAuth = () => document.documentElement.classList.contains('is-auth');
   const CODES = { ESPA: 'Español', MATE: 'Matemáticas', CIEN: 'Ciencias', ESSO: 'Estudios Sociales', INGL: 'Inglés', 'INGLÉS': 'Inglés', EDFI: 'Educación Física',
-                  BA: 'Bellas Artes', DANZ: 'Danza', SALUD: 'Salud', ALM: 'Almuerzo', TADO: 'Tareas administrativas', TEATRO: 'Teatro', 'Integr. Curr.': 'Integración Curricular' };
+                  BA: 'Bellas Artes', DANZ: 'Danza', SALUD: 'Salud', EE: 'Educación Especial', ALM: 'Almuerzo', TADO: 'Tareas administrativas', TEATRO: 'Teatro', 'Integr. Curr.': 'Integración Curricular' };
   const expand = txt => String(txt || '').split(' ').map(w => CODES[w] || w).join(' ').replace(/Integr\. Curr\./g, 'Integración Curricular');
   function el(tag, cls, text){ const e = document.createElement(tag); if(cls) e.className = cls; if(text != null) e.textContent = text; return e; }
 
@@ -1315,7 +1318,7 @@ function sessionItemsHTML(targetSessions, lang, prefix){
     });
   }
   window.addEventListener('lista-unlocked', apply);
-  window.addEventListener('auth-logout', () => { undo(); close(); });
+  window.addEventListener('auth-logout', () => { backToDir = false; undo(); close(); });
   new MutationObserver(apply).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
   window.I18N_RERENDER_HOOKS.push(apply);
   apply();
@@ -1365,7 +1368,11 @@ function sessionItemsHTML(targetSessions, lang, prefix){
   }
 
   let overlay = null, lastFocus = null;
-  function close(){ if(!overlay) return; overlay.remove(); overlay = null; document.removeEventListener('keydown', onKey); if(lastFocus && lastFocus.focus) lastFocus.focus(); }
+  function close(){
+    if(!overlay) return; overlay.remove(); overlay = null; document.removeEventListener('keydown', onKey);
+    if(backToDir){ backToDir = false; renderDirectory(); return; }
+    if(lastFocus && lastFocus.focus) lastFocus.focus();
+  }
   function onKey(e){ if(e.key === 'Escape') close(); }
 
   async function openContact(name){
@@ -1376,6 +1383,77 @@ function sessionItemsHTML(targetSessions, lang, prefix){
     render(name);
   }
   window.abrirContactoMaestro = openContact;
+
+  // Directorio: todos los maestros con su teléfono, en una sola ventana
+  function allTeachers(){
+    const d = window.listaPrivada && window.listaPrivada.get(); if(!d) return [];
+    const names = new Set([...Object.keys(d._maestros || {}), ...Object.keys(d._escuela || {})]);
+    return [...names].map(n => { const i = lookup(n) || {}; return { name: n, tel: i.tel, escuela: i.escuela }; })
+      .sort((a, b) => a.name.localeCompare(b.name, 'es'));
+  }
+  async function openDirectory(){
+    if(!isAuth() || !window.listaPrivada) return;
+    lastFocus = document.activeElement;
+    if(!window.listaPrivada.get()) await window.listaPrivada.unlock();
+    if(!window.listaPrivada.get()){ window.listaPrivada.ask(T().dirTitle, renderDirectory); return; }
+    renderDirectory();
+  }
+  window.abrirDirectorioMaestros = openDirectory;
+
+  function renderDirectory(){
+    const t = T();
+    const list = allTeachers();
+    if(overlay) overlay.remove();
+    overlay = el('div', 'stu-overlay');
+    const card = el('div', 'stu-card tch-card dir-card'); card.setAttribute('role', 'dialog'); card.setAttribute('aria-modal', 'true'); card.setAttribute('aria-labelledby', 'dir-title');
+    overlay.appendChild(card);
+    overlay.addEventListener('click', e => { if(e.target === overlay) close(); });
+    const h = el('h2', 'stu-title', t.dirTitle); h.id = 'dir-title'; card.appendChild(h);
+    card.appendChild(el('p', 'stu-sub', t.dirCount(list.length)));
+    const q = el('input', 'stu-filter'); q.type = 'search'; q.placeholder = t.dirFilter; q.setAttribute('aria-label', t.dirFilter); card.appendChild(q);
+    const msg = el('p', 'stu-msg'); msg.setAttribute('role', 'status');
+    const scroll = el('div', 'stu-scroll dir-scroll'); const ul = el('ul', 'dir-list'); scroll.appendChild(ul); card.appendChild(scroll);
+    const none = el('p', 'dir-none', t.dirNone); none.hidden = true; card.appendChild(none);
+
+    const rows = list.map(m => {
+      const li = el('li', 'dir-row');
+      const open = el('button', 'dir-main'); open.type = 'button';
+      open.appendChild(el('strong', null, m.name));
+      const sub = [m.escuela && m.escuela.materia ? expand(m.escuela.materia) : '', m.escuela && m.escuela.salon ? t.room + ' ' + m.escuela.salon : ''].filter(Boolean).join(' · ');
+      if(sub) open.appendChild(el('span', 'dir-sub', sub));
+      open.appendChild(el('span', m.tel ? 'dir-tel' : 'dir-tel tch-miss', m.tel || t.dirNoPhone));
+      open.addEventListener('click', () => { backToDir = true; render(m.name); });
+      li.appendChild(open);
+      if(m.tel){ const c = el('a', 'tch-act dir-call', '☎'); c.href = 'tel:+1' + m.tel.replace(/\D/g, ''); c.setAttribute('aria-label', t.call + ' ' + m.name); c.title = t.call; li.appendChild(c); }
+      ul.appendChild(li);
+      return { li, key: norm(m.name + ' ' + (m.tel || '') + ' ' + (m.tel || '').replace(/\D/g, '')) };
+    });
+    q.addEventListener('input', () => {
+      const v = norm(q.value); let n = 0;
+      rows.forEach(r => { const show = !v || r.key.includes(v); r.li.hidden = !show; if(show) n++; });
+      none.hidden = n > 0;
+    });
+
+    card.appendChild(msg);
+    const bar = el('div', 'stu-actions');
+    const cp = el('button', 'stu-btn', t.dirCopy); cp.type = 'button';
+    cp.addEventListener('click', () => { const txt = list.map(m => m.name + (m.tel ? ' — ' + m.tel : '')).join('\n'); if(navigator.clipboard) navigator.clipboard.writeText(txt).then(() => { msg.textContent = t.copied; }); });
+    const pr = el('button', 'stu-btn stu-btn-alt', t.dirPrint); pr.type = 'button';
+    pr.addEventListener('click', () => {
+      const w = window.open('', '_blank'); if(!w) return;
+      const e = x => String(x).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+      w.document.write('<!doctype html><meta charset="utf-8"><title>' + e(t.dirTitle) + '</title><style>body{font-family:Arial,sans-serif;margin:24px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #999;padding:5px 8px;text-align:left;font-size:13px}th{background:#eee}</style><h2>' + e(t.dirTitle) + '</h2><table><tr><th>#</th><th>' + e(t.dirCol) + '</th><th>' + e(t.phone) + '</th></tr>' +
+        list.map((m, i) => '<tr><td>' + (i + 1) + '</td><td>' + e(m.name) + '</td><td>' + e(m.tel || '') + '</td></tr>').join('') + '</table>');
+      w.document.close(); w.focus(); w.print();
+    });
+    const cl = el('button', 'stu-btn stu-btn-alt', t.close); cl.type = 'button'; cl.addEventListener('click', close);
+    bar.append(cp, pr, cl); card.appendChild(bar);
+    card.appendChild(el('p', 'stu-priv', t.priv));
+    document.body.appendChild(overlay);
+    document.addEventListener('keydown', onKey);
+    q.focus();
+  }
+  document.addEventListener('click', e => { const a = e.target.closest && e.target.closest('#nav-maestros'); if(a){ e.preventDefault(); openDirectory(); } });
 
   function render(name){
     const t = T(), L = lang();
@@ -1436,7 +1514,7 @@ function sessionItemsHTML(targetSessions, lang, prefix){
         b.appendChild(el('span', 'tch-g-when', [g.cuando, g.salon].filter(Boolean).join(' · ')));
         b.appendChild(el('span', 'tch-g-next', g.next ? t.next + ': ' + fmtFechaLarga(g.next.year, g.next.month, g.next.day, L) : t.noNext));
         b.addEventListener('click', () => {
-          close();
+          backToDir = false; close();
           const sec = document.getElementById('grados'); if(sec) sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
           setTimeout(() => { if(typeof mostrarSalonPorId === 'function') mostrarSalonPorId(g.tabId, { scroll: true }); }, 300);
         });
