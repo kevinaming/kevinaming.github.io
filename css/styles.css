@@ -1123,6 +1123,7 @@ html:has(.stu-overlay), html:has(.stu-overlay) body{overflow:hidden; overscroll-
 .dir-main strong{color:var(--teal-deep); font-size:.92rem;}
 .dir-sub{color:var(--ink-soft);}
 .dir-tel{font-weight:600;}
+.dir-mail{color:var(--ink-soft); font-size:.8rem; overflow-wrap:anywhere;}
 .dir-tel.tch-miss{color:var(--miss);}
 .dir-call{flex:none; padding:6px 12px; background:var(--teal-btn); border-color:var(--teal-btn); color:#fff;}
 .dir-none{margin:0 0 10px; color:var(--ink-soft); font-size:.88rem;}

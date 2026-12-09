@@ -1310,13 +1310,13 @@ function sessionItemsHTML(targetSessions, lang, prefix){
           now: 'Ahora', nowFree: 'Fuera del horario de clases', groups: 'Sus grupos en los talleres', homeroom: 'Maestro/a de salón hogar', teaches: 'Da la clase',
           next: 'Próximo taller', noNext: 'Ya se dieron todos los talleres', sched: 'Horario en la escuela (Organización Escolar)', per: 'Período', hour: 'Hora', act: 'Clase o tarea',
           room: 'Salón', priv: 'Información de contacto del personal. No la compartas.', missing: 'Falta su número de teléfono',
-          dirTitle: 'Directorio de maestros', dirCount: n => n + ' maestros · toca uno para ver su ficha', dirFilter: 'Buscar por nombre o número', dirCopy: 'Copiar lista', dirPrint: 'Imprimir', dirNone: 'Nadie coincide con la búsqueda', dirNoPhone: 'Sin teléfono', dirCol: 'Maestro/a' },
+          dirTitle: 'Directorio de maestros', dirCount: n => n + ' maestros · toca uno para ver su ficha', dirFilter: 'Buscar por nombre o número', dirCopy: 'Copiar lista', dirPrint: 'Imprimir', dirNone: 'Nadie coincide con la búsqueda', dirNoPhone: 'Sin teléfono', dirCol: 'Maestro/a', dirMails: 'Copiar correos', dirMailCol: 'Correo' },
     en: { phone: 'Phone', mail: 'School email', call: 'Call', sms: 'Text', wa: 'WhatsApp', write: 'Write', copy: 'Copy', copied: 'Copied ✓',
           vcf: 'Save contact', close: 'Close', noPhone: 'Phone number missing', noMail: 'Employee number missing (the email is de + number @miescuela.pr)',
           now: 'Now', nowFree: 'Outside class hours', groups: 'Their workshop groups', homeroom: 'Homeroom teacher', teaches: 'Teaches the class',
           next: 'Next workshop', noNext: 'All workshops have been given', sched: 'School schedule (School Organization)', per: 'Period', hour: 'Time', act: 'Class or duty',
           room: 'Room', priv: 'Staff contact information. Do not share it.', missing: 'Phone number missing',
-          dirTitle: 'Teacher directory', dirCount: n => n + ' teachers · tap one to see their card', dirFilter: 'Search by name or number', dirCopy: 'Copy list', dirPrint: 'Print', dirNone: 'No one matches your search', dirNoPhone: 'No phone', dirCol: 'Teacher' },
+          dirTitle: 'Teacher directory', dirCount: n => n + ' teachers · tap one to see their card', dirFilter: 'Search by name or number', dirCopy: 'Copy list', dirPrint: 'Print', dirNone: 'No one matches your search', dirNoPhone: 'No phone', dirCol: 'Teacher', dirMails: 'Copy emails', dirMailCol: 'Email' },
   };
   const lang = () => (typeof i18nGetLang === 'function' && i18nGetLang() === 'en') ? 'en' : 'es';
   const T = () => TXT[lang()];
@@ -1421,7 +1421,7 @@ function sessionItemsHTML(targetSessions, lang, prefix){
   function allTeachers(){
     const d = window.listaPrivada && window.listaPrivada.get(); if(!d) return [];
     const names = new Set([...Object.keys(d._maestros || {}), ...Object.keys(d._escuela || {})]);
-    return [...names].map(n => { const i = lookup(n) || {}; return { name: n, tel: i.tel, escuela: i.escuela }; })
+    return [...names].map(n => { const i = lookup(n) || {}; return { name: n, tel: i.tel, mail: i.empleado ? `de${i.empleado}@miescuela.pr` : '', escuela: i.escuela }; })
       .sort((a, b) => a.name.localeCompare(b.name, 'es'));
   }
   async function openDirectory(){
@@ -1455,11 +1455,12 @@ function sessionItemsHTML(targetSessions, lang, prefix){
       const sub = [m.escuela && m.escuela.materia ? expand(m.escuela.materia) : '', m.escuela && m.escuela.salon ? t.room + ' ' + m.escuela.salon : ''].filter(Boolean).join(' · ');
       if(sub) open.appendChild(el('span', 'dir-sub', sub));
       open.appendChild(el('span', m.tel ? 'dir-tel' : 'dir-tel tch-miss', m.tel || t.dirNoPhone));
+      if(m.mail) open.appendChild(el('span', 'dir-mail', m.mail));
       open.addEventListener('click', () => { backToDir = true; render(m.name); });
       li.appendChild(open);
       if(m.tel){ const c = el('a', 'tch-act dir-call', '☎'); c.href = 'tel:+1' + m.tel.replace(/\D/g, ''); c.setAttribute('aria-label', t.call + ' ' + m.name); c.title = t.call; li.appendChild(c); }
       ul.appendChild(li);
-      return { li, key: norm(m.name + ' ' + (m.tel || '') + ' ' + (m.tel || '').replace(/\D/g, '')) };
+      return { li, key: norm(m.name + ' ' + (m.tel || '') + ' ' + (m.tel || '').replace(/\D/g, '') + ' ' + m.mail) };
     });
     q.addEventListener('input', () => {
       const v = norm(q.value); let n = 0;
@@ -1470,17 +1471,19 @@ function sessionItemsHTML(targetSessions, lang, prefix){
     card.appendChild(msg);
     const bar = el('div', 'stu-actions');
     const cp = el('button', 'stu-btn', t.dirCopy); cp.type = 'button';
-    cp.addEventListener('click', () => { const txt = list.map(m => m.name + (m.tel ? ' — ' + m.tel : '')).join('\n'); if(navigator.clipboard) navigator.clipboard.writeText(txt).then(() => { msg.textContent = t.copied; }); });
+    cp.addEventListener('click', () => { const txt = list.map(m => [m.name, m.tel, m.mail].filter(Boolean).join(' — ')).join('\n'); if(navigator.clipboard) navigator.clipboard.writeText(txt).then(() => { msg.textContent = t.copied; }); });
+    const cm = el('button', 'stu-btn', t.dirMails); cm.type = 'button';
+    cm.addEventListener('click', () => { const txt = list.map(m => m.mail).filter(Boolean).join('; '); if(navigator.clipboard) navigator.clipboard.writeText(txt).then(() => { msg.textContent = t.copied + ' (' + list.filter(m => m.mail).length + ')'; }); });
     const pr = el('button', 'stu-btn stu-btn-alt', t.dirPrint); pr.type = 'button';
     pr.addEventListener('click', () => {
       const w = window.open('', '_blank'); if(!w) return;
       const e = x => String(x).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
-      w.document.write('<!doctype html><meta charset="utf-8"><title>' + e(t.dirTitle) + '</title><style>body{font-family:Arial,sans-serif;margin:24px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #999;padding:5px 8px;text-align:left;font-size:13px}th{background:#eee}</style><h2>' + e(t.dirTitle) + '</h2><table><tr><th>#</th><th>' + e(t.dirCol) + '</th><th>' + e(t.phone) + '</th></tr>' +
-        list.map((m, i) => '<tr><td>' + (i + 1) + '</td><td>' + e(m.name) + '</td><td>' + e(m.tel || '') + '</td></tr>').join('') + '</table>');
+      w.document.write('<!doctype html><meta charset="utf-8"><title>' + e(t.dirTitle) + '</title><style>body{font-family:Arial,sans-serif;margin:24px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #999;padding:5px 8px;text-align:left;font-size:13px}th{background:#eee}</style><h2>' + e(t.dirTitle) + '</h2><table><tr><th>#</th><th>' + e(t.dirCol) + '</th><th>' + e(t.phone) + '</th><th>' + e(t.dirMailCol) + '</th></tr>' +
+        list.map((m, i) => '<tr><td>' + (i + 1) + '</td><td>' + e(m.name) + '</td><td>' + e(m.tel || '') + '</td><td>' + e(m.mail) + '</td></tr>').join('') + '</table>');
       w.document.close(); w.focus(); w.print();
     });
     const cl = el('button', 'stu-btn stu-btn-alt', t.close); cl.type = 'button'; cl.addEventListener('click', close);
-    bar.append(cp, pr, cl); card.appendChild(bar);
+    bar.append(cp, cm, pr, cl); card.appendChild(bar);
     card.appendChild(el('p', 'stu-priv', t.priv));
     document.body.appendChild(overlay);
     document.addEventListener('keydown', onKey);
