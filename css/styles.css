@@ -324,7 +324,7 @@ a{color:var(--teal);}
 }
 
 /* ---------- Talleres de hoy en la portada: ancho completo, borde neón delgado ----------
-   El aro es un borde de 1.5 px hecho con un degradado cónico que gira despacio; debajo queda un
+   El aro es un borde de 1 px hecho con un degradado cónico que gira despacio; debajo queda un
    trazo tenue fijo y un resplandor suave por fuera. Verde-azul = hoy, ámbar = próximos días,
    rojo = día sin talleres. Sin movimiento si el sistema pide menos animación. */
 @property --tb-angle{ syntax:'<angle>'; inherits:false; initial-value:0deg; }
@@ -353,7 +353,7 @@ a{color:var(--teal);}
   background:linear-gradient(135deg, rgba(192,57,43,.16), var(--card));
 }
 .hero .today-banner::before{
-  content:''; position:absolute; inset:0; z-index:-1; border-radius:inherit; padding:2px; pointer-events:none;
+  content:''; position:absolute; inset:0; z-index:-1; border-radius:inherit; padding:1px; pointer-events:none;
   background:
     conic-gradient(from var(--tb-angle), transparent 0 38%, var(--neon-b) 58%, var(--neon-a) 70%, #fff 74%, var(--neon-a) 78%, var(--neon-b) 88%, transparent 98%),
     linear-gradient(var(--neon-dim), var(--neon-dim));
