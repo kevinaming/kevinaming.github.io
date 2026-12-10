@@ -323,6 +323,71 @@ a{color:var(--teal);}
   .today-banner.is-cancelled{ animation:none; }
 }
 
+/* ---------- Talleres de hoy en la portada: ancho completo, borde neón delgado ----------
+   El aro es un borde de 1.5 px hecho con un degradado cónico que gira despacio; debajo queda un
+   trazo tenue fijo y un resplandor suave por fuera. Verde-azul = hoy, ámbar = próximos días,
+   rojo = día sin talleres. Sin movimiento si el sistema pide menos animación. */
+@property --tb-angle{ syntax:'<angle>'; inherits:false; initial-value:0deg; }
+.hero .today-banner{
+  --neon-a: color-mix(in srgb, var(--mango) 55%, #ffe3a3);
+  --neon-b: color-mix(in srgb, var(--mango) 80%, #ff9d5c);
+  --neon-dim: color-mix(in srgb, var(--mango) 62%, transparent);
+  position:relative; isolation:isolate; max-width:none; border:none; border-radius:22px;
+  padding:clamp(18px,2.6vw,28px) clamp(18px,3vw,34px) clamp(16px,2.2vw,24px);
+  font-size:1rem;
+  background:
+    radial-gradient(120% 140% at 100% 0%, color-mix(in srgb, var(--neon-a) 10%, transparent), transparent 55%),
+    linear-gradient(135deg, color-mix(in srgb, var(--card) 94%, var(--neon-a)), var(--card));
+  box-shadow:0 0 22px -4px color-mix(in srgb, var(--neon-a) 62%, transparent), 0 0 70px -22px color-mix(in srgb, var(--neon-b) 60%, transparent), 0 18px 44px -18px rgba(0,0,0,.35);
+}
+.hero .today-banner.is-today{
+  --neon-a: color-mix(in srgb, var(--teal) 40%, #19e6ff);
+  --neon-b: color-mix(in srgb, var(--teal) 50%, #7aa8ff);
+  --neon-dim: color-mix(in srgb, var(--teal) 70%, transparent);
+  background:
+    radial-gradient(120% 140% at 100% 0%, color-mix(in srgb, var(--neon-a) 13%, transparent), transparent 55%),
+    linear-gradient(135deg, color-mix(in srgb, var(--card) 92%, var(--neon-a)), var(--card));
+}
+.hero .today-banner.is-cancelled{
+  --neon-a:#ff6b5c; --neon-b:#ff9a8a; --neon-dim:rgba(255,107,92,.4);
+  background:linear-gradient(135deg, rgba(192,57,43,.16), var(--card));
+}
+.hero .today-banner::before{
+  content:''; position:absolute; inset:0; z-index:-1; border-radius:inherit; padding:2px; pointer-events:none;
+  background:
+    conic-gradient(from var(--tb-angle), transparent 0 38%, var(--neon-b) 58%, var(--neon-a) 70%, #fff 74%, var(--neon-a) 78%, var(--neon-b) 88%, transparent 98%),
+    linear-gradient(var(--neon-dim), var(--neon-dim));
+  -webkit-mask:linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite:xor; mask-composite:exclude;
+  animation:tb-orbit 7s linear infinite;
+}
+@keyframes tb-orbit{ to{ --tb-angle:360deg; } }
+.hero .today-banner-head{gap:12px; margin-bottom:14px;}
+.hero .today-banner-head strong{font-family:'Fraunces',serif; font-weight:600; font-size:clamp(1.15rem,2.2vw,1.5rem); letter-spacing:.005em; color:var(--teal-deep); text-shadow:0 0 22px color-mix(in srgb, var(--neon-a) 45%, transparent);}
+.hero .today-banner-dot{width:10px; height:10px; background:var(--neon-a); box-shadow:0 0 10px 1px var(--neon-a);}
+.hero .today-banner.is-today .today-banner-dot{background:var(--neon-a);}
+.hero .today-banner-list{gap:0;}
+.hero .today-banner-list li{padding:10px 0; gap:6px 16px; border-bottom:1px solid color-mix(in srgb, var(--neon-a) 22%, transparent);}
+.hero .today-banner-list li:last-child{border-bottom:none; padding-bottom:2px;}
+.hero .today-banner-list .tb-time{font-size:.92rem; min-width:104px; letter-spacing:.02em;}
+.hero .today-banner-list .tb-grade{font-size:1.25rem; font-family:'Fraunces',serif;}
+.hero .today-banner-list .tb-room{font-size:.84rem;}
+.hero .today-banner-list .tb-title{font-size:1.02rem;}
+.hero .today-banner-list .tb-next-badge, .hero .today-banner-list .tb-now{font-size:.7rem; padding:3px 10px; box-shadow:0 0 12px -2px var(--neon-a);}
+.hero .today-banner-row{gap:14px; align-items:flex-start;}
+.hero .pizarra-open{width:46px; height:46px; margin-top:4px; border-color:color-mix(in srgb, var(--teal) 40%, var(--line));}
+.hero .pizarra-open:hover{box-shadow:0 0 14px -2px var(--teal); border-color:var(--teal);}
+@media (max-width:640px){
+  .hero .today-banner-row{gap:8px;}
+  .hero .pizarra-open{width:40px; height:40px;}
+  .hero .today-banner-list li{padding:9px 0; gap:4px 10px; align-items:center;}
+  .hero .today-banner-list .tb-time{min-width:0; font-size:.82rem;}
+  .hero .today-banner-list .tb-grade{font-size:1.15rem;}
+  .hero .today-banner-list .tb-title{flex:1 1 100%; order:5; font-size:.95rem;}
+  .hero .today-banner-list .tb-next-badge, .hero .today-banner-list .tb-now{order:4; margin-left:auto;}
+}
+@media (prefers-reduced-motion: reduce){ .hero .today-banner::before{ animation:none; } }
+
 /* ---------- Modo pizarra ---------- */
 .pizarra{
   position:fixed; inset:0; z-index:999; background:var(--paper); color:var(--ink);
