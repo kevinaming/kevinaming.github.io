@@ -209,7 +209,8 @@ a{color:var(--teal);}
   .nav-mega-public a:last-child{border-bottom:none;}
   .nav-mega-private{grid-template-columns:1fr; margin-top:10px;}
   .nav-mega a strong{font-size:1.35rem;}
-  html:has(.topnav .nav-mega:not([hidden])), html:has(.topnav .nav-mega:not([hidden])) body{overflow:hidden; overscroll-behavior:none;}
+  /* Solo <html>: si <body> también lleva overflow:hidden se vuelve su propio contenedor de scroll y la barra sticky se va con la página */
+  html:has(.topnav .nav-mega:not([hidden])){overflow:hidden; overscroll-behavior:none;}
 }
 @media (max-width:380px){ .topnav .wrap{gap:4px;} .topnav .toolbar-buttons .theme-toggle, .topnav .toolbar-buttons .lang-toggle, .topnav .toolbar-buttons .auth-toggle, .nav-burger{width:34px; min-width:34px;} }
 
