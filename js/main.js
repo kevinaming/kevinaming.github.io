@@ -1491,6 +1491,20 @@ function sessionItemsHTML(targetSessions, lang, prefix){
   }
   document.addEventListener('click', e => { const a = e.target.closest && e.target.closest('#nav-maestros'); if(a){ e.preventDefault(); openDirectory(); } });
 
+  const ICONS = {
+    phone: '<path d="M5 4h4l2 5l-2.5 1.5a11 11 0 0 0 5 5l1.5 -2.5l5 2v4a2 2 0 0 1 -2 2a16 16 0 0 1 -15 -15a2 2 0 0 1 2 -2"/>',
+    call: '<path d="M5 4h4l2 5l-2.5 1.5a11 11 0 0 0 5 5l1.5 -2.5l5 2v4a2 2 0 0 1 -2 2a16 16 0 0 1 -15 -15a2 2 0 0 1 2 -2"/>',
+    sms: '<path d="M8 9h8"/><path d="M8 13h6"/><path d="M18 4a3 3 0 0 1 3 3v8a3 3 0 0 1 -3 3h-5l-5 3v-3h-2a3 3 0 0 1 -3 -3v-8a3 3 0 0 1 3 -3h12"/>',
+    wa: '<path d="M3 21l1.65 -3.8a9 9 0 1 1 3.4 2.9l-5.05 .9"/><path d="M9 10a.5 .5 0 0 0 1 0v-1a.5 .5 0 0 0 -1 0v1a5 5 0 0 0 5 5h1a.5 .5 0 0 0 0 -1h-1a.5 .5 0 0 0 0 1"/>',
+    copy: '<path d="M7 9.667a2.667 2.667 0 0 1 2.667 -2.667h8.666a2.667 2.667 0 0 1 2.667 2.667v8.666a2.667 2.667 0 0 1 -2.667 2.667h-8.666a2.667 2.667 0 0 1 -2.667 -2.667z"/><path d="M4.012 16.737a2.005 2.005 0 0 1 -1.012 -1.737v-10c0 -1.1 .9 -2 2 -2h10c.75 0 1.158 .385 1.5 1"/>',
+    mail: '<path d="M3 7a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-10z"/><path d="M3 7l9 6l9 -6"/>',
+    ok: '<path d="M5 12l5 5l10 -10"/>',
+    x: '<path d="M18 6l-12 12"/><path d="M6 6l12 12"/>',
+    dl: '<path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2 -2v-2"/><path d="M7 11l5 5l5 -5"/><path d="M12 4v12"/>',
+    lock: '<path d="M5 13a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v6a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2z"/><path d="M8 11v-4a4 4 0 1 1 8 0v4"/>',
+  };
+  function icon(k, cls){ const e = el('span', cls || 'tch-ic'); e.setAttribute('aria-hidden', 'true'); e.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + ICONS[k] + '</svg>'; return e; }
+
   function render(name){
     const t = T(), L = lang();
     const info = lookup(name) || {};
@@ -1501,31 +1515,50 @@ function sessionItemsHTML(targetSessions, lang, prefix){
     overlay.appendChild(card);
     overlay.addEventListener('click', e => { if(e.target === overlay) close(); });
 
-    const h = el('h2', 'stu-title', name); h.id = 'tch-title'; card.appendChild(h);
-    const sub = [esc.materia ? expand(esc.materia) : '', esc.salon ? t.room + ' ' + esc.salon : ''].filter(Boolean).join(' · ');
-    if(sub) card.appendChild(el('p', 'stu-sub', sub));
+    const initials = name.split(' ').filter(w => /^[A-ZÁÉÍÓÚÑ]/.test(w));
+    const head = el('div', 'tch-head');
+    head.appendChild(el('div', 'tch-avatar', ((initials[0] || '?')[0] + (initials.length > 1 ? initials[initials.length - 1][0] : '')).toUpperCase()));
+    const hb = el('div', 'tch-hbody');
+    const h = el('h2', 'stu-title', name); h.id = 'tch-title'; hb.appendChild(h);
+    const chips = el('div', 'tch-chips');
+    if(esc.materia) chips.appendChild(el('span', 'tch-chip', expand(esc.materia)));
+    if(esc.salon) chips.appendChild(el('span', 'tch-chip', t.room + ' ' + esc.salon));
+    if(chips.children.length) hb.appendChild(chips);
+    head.appendChild(hb);
+    const closeX = el('button', 'tch-x'); closeX.type = 'button'; closeX.setAttribute('aria-label', t.close); closeX.title = t.close;
+    closeX.appendChild(icon('x')); closeX.addEventListener('click', close); head.appendChild(closeX);
+    card.appendChild(head);
     const msg = el('p', 'stu-msg'); msg.setAttribute('role', 'status');
-    const copyBtn = (txt) => { const b = el('button', 'tch-act', t.copy); b.type = 'button'; b.addEventListener('click', () => { if(navigator.clipboard) navigator.clipboard.writeText(txt).then(() => { msg.textContent = t.copied + ' ' + txt; }); }); return b; };
-    const link = (txt, href, ext) => { const a = el('a', 'tch-act', txt); a.href = href; if(ext){ a.target = '_blank'; a.rel = 'noopener'; } return a; };
+    const ibtn = (ic, label, variant, href, ext) => {
+      const b = el(href ? 'a' : 'button', 'tch-ib tch-ib-' + variant);
+      if(href){ b.href = href; if(ext){ b.target = '_blank'; b.rel = 'noopener'; } } else b.type = 'button';
+      b.setAttribute('aria-label', label); b.title = label; b.appendChild(icon(ic)); return b;
+    };
+    const copyBtn = txt => {
+      const b = ibtn('copy', t.copy, 'copy');
+      b.addEventListener('click', () => { if(navigator.clipboard) navigator.clipboard.writeText(txt).then(() => {
+        msg.textContent = t.copied + ' ' + txt; b.classList.add('is-ok'); b.replaceChildren(icon('ok'));
+        setTimeout(() => { b.classList.remove('is-ok'); b.replaceChildren(icon('copy')); }, 1400);
+      }); });
+      return b;
+    };
+    const row = (ic, label, value, actions, miss) => {
+      const r = el('div', 'tch-row'); r.appendChild(icon(ic, 'tch-rowic'));
+      const m = el('div', 'tch-rowm'); m.appendChild(el('div', 'tch-lbl', label)); m.appendChild(el('div', 'tch-val' + (miss ? ' tch-miss' : ''), value)); r.appendChild(m);
+      if(actions){ const a = el('div', 'tch-acts'); a.append(...actions); r.appendChild(a); }
+      return r;
+    };
 
-    // Contacto
+    // Contacto: solo íconos en los botones (el nombre sale al dejar el dedo o el mouse encima)
     const box = el('div', 'tch-contact');
-    const rowP = el('div', 'tch-row'); rowP.appendChild(el('div', 'tch-lbl', t.phone));
     if(info.tel){
       const digits = info.tel.replace(/\D/g, '');
-      rowP.appendChild(el('div', 'tch-val', info.tel));
-      const acts = el('div', 'tch-acts');
-      acts.append(link('☎ ' + t.call, 'tel:+1' + digits), link(t.sms, 'sms:+1' + digits), link(t.wa, 'https://wa.me/1' + digits, true), copyBtn(info.tel));
-      rowP.appendChild(acts);
-    } else rowP.appendChild(el('div', 'tch-val tch-miss', t.noPhone));
-    box.appendChild(rowP);
-    const rowM = el('div', 'tch-row'); rowM.appendChild(el('div', 'tch-lbl', t.mail));
+      box.appendChild(row('phone', t.phone, info.tel, [ibtn('call', t.call, 'call', 'tel:+1' + digits), ibtn('sms', t.sms, 'sms', 'sms:+1' + digits), ibtn('wa', t.wa, 'wa', 'https://wa.me/1' + digits, true), copyBtn(info.tel)]));
+    } else box.appendChild(row('phone', t.phone, t.noPhone, null, true));
     if(info.empleado){
       const mail = `de${info.empleado}@miescuela.pr`;
-      rowM.appendChild(el('div', 'tch-val tch-mail', mail));
-      const acts = el('div', 'tch-acts'); acts.append(link('✉ ' + t.write, 'mailto:' + mail), copyBtn(mail)); rowM.appendChild(acts);
-    } else rowM.appendChild(el('div', 'tch-val tch-miss', t.noMail));
-    box.appendChild(rowM);
+      const r = row('mail', t.mail, mail, [ibtn('mail', t.write, 'call', 'mailto:' + mail), copyBtn(mail)]); r.querySelector('.tch-val').classList.add('tch-mail'); box.appendChild(r);
+    } else box.appendChild(row('mail', t.mail, t.noMail, null, true));
     card.appendChild(box);
 
     // Ahora
@@ -1570,14 +1603,15 @@ function sessionItemsHTML(targetSessions, lang, prefix){
     }
 
     card.appendChild(msg);
-    const bar = el('div', 'stu-actions');
-    if(info.tel || info.empleado){ const v = el('button', 'stu-btn', t.vcf); v.type = 'button'; v.addEventListener('click', () => vcard(name, info)); bar.appendChild(v); }
-    const cl = el('button', 'stu-btn stu-btn-alt', t.close); cl.type = 'button'; cl.addEventListener('click', close); bar.appendChild(cl);
-    card.appendChild(bar);
-    card.appendChild(el('p', 'stu-priv', t.priv));
+    if(info.tel || info.empleado){
+      const bar = el('div', 'stu-actions');
+      const v = el('button', 'stu-btn tch-save'); v.type = 'button'; v.appendChild(icon('dl')); v.appendChild(document.createTextNode(t.vcf));
+      v.addEventListener('click', () => vcard(name, info)); bar.appendChild(v); card.appendChild(bar);
+    }
+    const priv = el('p', 'stu-priv tch-priv'); priv.appendChild(icon('lock')); priv.appendChild(document.createTextNode(t.priv)); card.appendChild(priv);
     document.body.appendChild(overlay);
     document.addEventListener('keydown', onKey);
-    cl.focus();
+    closeX.focus();
   }
 
   document.addEventListener('click', e => { const it = e.target.closest && e.target.closest('.pm-teacher'); if(it) openContact(pmItemText(it)); });
